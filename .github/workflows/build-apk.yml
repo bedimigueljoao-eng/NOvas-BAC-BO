@@ -31,6 +31,33 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Configurar cache do Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configurar mirror do Maven Central no Gradle (evitar HTTP 429)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          gradle.beforeProject { proj ->
+              proj.buildscript {
+                  repositories {
+                      google()
+                      maven {
+                          name = "GoogleMavenCentralMirror"
+                          url "https://maven-central.storage-download.googleapis.com/maven2/"
+                      }
+                  }
+              }
+              proj.repositories {
+                  google()
+                  maven {
+                      name = "GoogleMavenCentralMirror"
+                      url "https://maven-central.storage-download.googleapis.com/maven2/"
+                  }
+              }
+          }
+          EOF
+
       - name: Instalar dependências npm
         run: npm install --no-audit --no-fund --legacy-peer-deps
 
@@ -84,7 +111,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --max-workers=2
 
       - name: Renomear APK para RoletaVision.apk
         run: |
