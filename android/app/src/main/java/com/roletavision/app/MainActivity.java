@@ -35,6 +35,7 @@ import com.getcapacitor.BridgeActivity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -55,13 +56,13 @@ public class MainActivity extends BridgeActivity {
     private boolean ocrEnabled = false;
     private boolean calibrationVisible = false;
     private float currentBrowserWeight = 0.56f;
-    private String currentGameMode = "bacbo";
-    private String currentBacBoScanMode = "auto";
+    private volatile String currentGameMode = "bacbo";
+    private volatile String currentBacBoScanMode = "auto";
 
-    private float roiTopPct = 64f;
-    private float roiLeftPct = 8f;
-    private float roiWidthPct = 84f;
-    private float roiHeightPct = 28f;
+    private volatile float roiTopPct = 64f;
+    private volatile float roiLeftPct = 8f;
+    private volatile float roiWidthPct = 84f;
+    private volatile float roiHeightPct = 28f;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService scanExecutor = Executors.newSingleThreadExecutor();
@@ -300,7 +301,7 @@ public class MainActivity extends BridgeActivity {
 
     public void openBrowserInternal(String url) {
         mainHandler.post(() -> {
-            if (browserContainer == null || capacitorRootView == null) return;
+            if (browserContainer == null || capacitorRootView == null || gameWebView == null) return;
             browserVisible = true;
             // Mantem OCR desligado por padrao ao abrir o navegador integrado
             setOcrEnabled(false);
@@ -430,8 +431,8 @@ public class MainActivity extends BridgeActivity {
         Canvas canvas = new Canvas(fullBmp);
         gameWebView.draw(canvas);
 
-        final int rx = Math.max(0, Math.round((roiLeftPct / 100f) * w));
-        final int ry = Math.max(0, Math.round((roiTopPct / 100f) * h));
+        final int rx = Math.max(0, Math.min(w - 20, Math.round((roiLeftPct / 100f) * w)));
+        final int ry = Math.max(0, Math.min(h - 20, Math.round((roiTopPct / 100f) * h)));
         final int rw = Math.max(20, Math.min(w - rx, Math.round((roiWidthPct / 100f) * w)));
         final int rh = Math.max(20, Math.min(h - ry, Math.round((roiHeightPct / 100f) * h)));
 
@@ -553,7 +554,9 @@ public class MainActivity extends BridgeActivity {
             fillPaint.setStyle(Paint.Style.FILL);
 
             labelPaint.setColor(Color.WHITE);
-            labelPaint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            labelPaint.setTextSize(TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_SP, 11f, getResources().getDisplayMetrics()
+            ));
             labelPaint.setFakeBoldText(true);
         }
 
@@ -571,7 +574,7 @@ public class MainActivity extends BridgeActivity {
             RectF rect = new RectF(left, top, right, bottom);
             canvas.drawRect(rect, fillPaint);
             canvas.drawRect(rect, borderPaint);
-            canvas.drawText("MIRA ROI (" + currentGameMode.toUpperCase() + ")", left + dp(6), Math.max(dp(14), top - dp(4)), labelPaint);
+            canvas.drawText("MIRA ROI (" + currentGameMode.toUpperCase(Locale.ROOT) + ")", left + dp(6), Math.max(dp(14), top - dp(4)), labelPaint);
         }
 
         @Override

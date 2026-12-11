@@ -148,13 +148,21 @@ public class BrowserScannerPlugin extends Plugin {
     public void calibrateHsvProfile(PluginCall call) {
         String site = call.getString("site", "kwanzabet");
         SharedPreferences.Editor ed = prefs().edit();
-        if (call.hasOption("redHueMax")) ed.putFloat("hsv_red_max_" + site, call.getDouble("redHueMax", 16.0).floatValue());
-        if (call.hasOption("blueHueMin")) ed.putFloat("hsv_blue_min_" + site, call.getDouble("blueHueMin", 195.0).floatValue());
-        if (call.hasOption("blueHueMax")) ed.putFloat("hsv_blue_max_" + site, call.getDouble("blueHueMax", 255.0).floatValue());
-        if (call.hasOption("yellowHueMin")) ed.putFloat("hsv_yellow_min_" + site, call.getDouble("yellowHueMin", 28.0).floatValue());
-        if (call.hasOption("yellowHueMax")) ed.putFloat("hsv_yellow_max_" + site, call.getDouble("yellowHueMax", 62.0).floatValue());
-        if (call.hasOption("minSaturation")) ed.putFloat("hsv_min_sat_" + site, call.getDouble("minSaturation", 0.32).floatValue());
-        if (call.hasOption("minValue")) ed.putFloat("hsv_min_val_" + site, call.getDouble("minValue", 0.25).floatValue());
+        Double redHueMax = call.getDouble("redHueMax");
+        Double blueHueMin = call.getDouble("blueHueMin");
+        Double blueHueMax = call.getDouble("blueHueMax");
+        Double yellowHueMin = call.getDouble("yellowHueMin");
+        Double yellowHueMax = call.getDouble("yellowHueMax");
+        Double minSaturation = call.getDouble("minSaturation");
+        Double minValue = call.getDouble("minValue");
+
+        if (redHueMax != null) ed.putFloat("hsv_red_max_" + site, redHueMax.floatValue());
+        if (blueHueMin != null) ed.putFloat("hsv_blue_min_" + site, blueHueMin.floatValue());
+        if (blueHueMax != null) ed.putFloat("hsv_blue_max_" + site, blueHueMax.floatValue());
+        if (yellowHueMin != null) ed.putFloat("hsv_yellow_min_" + site, yellowHueMin.floatValue());
+        if (yellowHueMax != null) ed.putFloat("hsv_yellow_max_" + site, yellowHueMax.floatValue());
+        if (minSaturation != null) ed.putFloat("hsv_min_sat_" + site, minSaturation.floatValue());
+        if (minValue != null) ed.putFloat("hsv_min_val_" + site, minValue.floatValue());
         ed.apply();
         getHsvProfile(call);
     }
@@ -173,8 +181,10 @@ public class BrowserScannerPlugin extends Plugin {
     @PluginMethod
     public void setRouletteConfig(PluginCall call) {
         String site = call.getString("site", "kwanzabet");
-        float minConf = call.getDouble("minConfidence", 0.65).floatValue();
-        int throttleMs = call.getInt("throttleMs", 900);
+        Double minConfVal = call.getDouble("minConfidence", 0.65);
+        Integer throttleVal = call.getInt("throttleMs", 900);
+        float minConf = minConfVal != null ? minConfVal.floatValue() : 0.65f;
+        int throttleMs = throttleVal != null ? throttleVal : 900;
         prefs().edit()
                 .putFloat("cfg_min_conf_" + site, minConf)
                 .putInt("cfg_throttle_" + site, throttleMs)
