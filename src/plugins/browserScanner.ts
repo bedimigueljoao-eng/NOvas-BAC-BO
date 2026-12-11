@@ -1,3 +1,5 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
 export type BacBoScanMode = 'auto' | 'blocks' | 'bead_plate';
 export type RoiSurfaceMode = 'roulette' | 'bacbo' | 'aviator';
 
@@ -53,54 +55,33 @@ interface NativePluginListenerHandle {
 }
 
 interface NativeBrowserScannerPlugin {
-  setGameMode?: (opts: { mode: string }) => Promise<void>;
-  setBacBoScanMode?: (opts: { mode: BacBoScanMode }) => Promise<void>;
-  openBrowser?: (opts: { url: string }) => Promise<void>;
-  closeBrowser?: () => Promise<void>;
-  setSplitRatio?: (opts: { browserWeight: number }) => Promise<void>;
-  toggleCalibration?: () => Promise<void>;
-  getRoiRect?: (opts: { site?: string; mode?: RoiSurfaceMode }) => Promise<RoiRectConfig>;
-  saveRoiRect?: (opts: RoiRectConfig) => Promise<void>;
-  getHsvProfile?: (opts: { site: string }) => Promise<HsvColorProfileConfig>;
-  calibrateHsvProfile?: (opts: Record<string, unknown>) => Promise<HsvColorProfileConfig>;
-  getRouletteConfig?: (opts: { site: string }) => Promise<RouletteScannerConfig>;
-  setRouletteConfig?: (opts: RouletteScannerConfig) => Promise<RouletteScannerConfig>;
-  exportDbCsv?: (opts: { game: string }) => Promise<{ csv?: string }>;
-  addListener?: (
+  setGameMode: (opts: { mode: string }) => Promise<void>;
+  setBacBoScanMode: (opts: { mode: BacBoScanMode }) => Promise<void>;
+  openBrowser: (opts: { url: string }) => Promise<void>;
+  closeBrowser: () => Promise<void>;
+  setSplitRatio: (opts: { browserWeight: number }) => Promise<void>;
+  toggleCalibration: () => Promise<void>;
+  getRoiRect: (opts: { site?: string; mode?: RoiSurfaceMode }) => Promise<RoiRectConfig>;
+  saveRoiRect: (opts: RoiRectConfig) => Promise<void>;
+  getHsvProfile: (opts: { site: string }) => Promise<HsvColorProfileConfig>;
+  calibrateHsvProfile: (opts: Record<string, unknown>) => Promise<HsvColorProfileConfig>;
+  getRouletteConfig: (opts: { site: string }) => Promise<RouletteScannerConfig>;
+  setRouletteConfig: (opts: RouletteScannerConfig) => Promise<RouletteScannerConfig>;
+  exportDbCsv: (opts: { game: string }) => Promise<{ csv?: string }>;
+  addListener: (
     eventName: string,
     listenerFunc: (event: unknown) => void
   ) => Promise<NativePluginListenerHandle>;
 }
 
-function getCapacitorObject(): {
-  isNativePlatform?: () => boolean;
-  Plugins?: { BrowserScanner?: NativeBrowserScannerPlugin };
-} | null {
-  if (typeof window === 'undefined') return null;
-  const win = window as unknown as {
-    Capacitor?: {
-      isNativePlatform?: () => boolean;
-      Plugins?: { BrowserScanner?: NativeBrowserScannerPlugin };
-    };
-  };
-  return win.Capacitor ?? null;
-}
+const NativeBrowserScanner = registerPlugin<NativeBrowserScannerPlugin>('BrowserScanner');
 
 export function isNativeAndroidApp(): boolean {
-  const cap = getCapacitorObject();
-  if (!cap) return false;
-  if (typeof cap.isNativePlatform === 'function') {
-    try {
-      return Boolean(cap.isNativePlatform());
-    } catch {
-      return false;
-    }
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
   }
-  return Boolean(cap.Plugins?.BrowserScanner);
-}
-
-function getNativePlugin(): NativeBrowserScannerPlugin | null {
-  return getCapacitorObject()?.Plugins?.BrowserScanner ?? null;
 }
 
 type BrowserScannerListenerMap = {
@@ -112,36 +93,43 @@ type BrowserScannerListenerMap = {
 
 export const BrowserScanner = {
   async setGameMode(opts: { mode: string }): Promise<void> {
-    await getNativePlugin()?.setGameMode?.(opts);
+    if (!isNativeAndroidApp()) return;
+    await NativeBrowserScanner.setGameMode(opts);
   },
 
   async setBacBoScanMode(opts: { mode: BacBoScanMode }): Promise<void> {
-    await getNativePlugin()?.setBacBoScanMode?.(opts);
+    if (!isNativeAndroidApp()) return;
+    await NativeBrowserScanner.setBacBoScanMode(opts);
   },
 
   async openBrowser(opts: { url: string }): Promise<void> {
-    await getNativePlugin()?.openBrowser?.(opts);
+    if (!isNativeAndroidApp()) return;
+    await NativeBrowserScanner.openBrowser(opts);
   },
 
   async closeBrowser(): Promise<void> {
-    await getNativePlugin()?.closeBrowser?.();
+    if (!isNativeAndroidApp()) return;
+    await NativeBrowserScanner.closeBrowser();
   },
 
   async setSplitRatio(opts: { browserWeight: number }): Promise<void> {
-    await getNativePlugin()?.setSplitRatio?.(opts);
+    if (!isNativeAndroidApp()) return;
+    await NativeBrowserScanner.setSplitRatio(opts);
   },
 
   async toggleCalibration(): Promise<void> {
-    await getNativePlugin()?.toggleCalibration?.();
+    if (!isNativeAndroidApp()) return;
+    await NativeBrowserScanner.toggleCalibration();
   },
 
   async getRoiRect(opts: { site?: string; mode?: RoiSurfaceMode }): Promise<RoiRectConfig> {
-    const native = getNativePlugin();
-    if (native?.getRoiRect) {
-      return native.getRoiRect(opts);
+    if (isNativeAndroidApp()) {
+      return NativeBrowserScanner.getRoiRect(opts);
     }
     return {
       topPct: opts.mode === 'bacbo' ? 64 : 4,
+      leftPct: 8,
+      widthPct: 84,
       heightPct: opts.mode === 'bacbo' ? 28 : 8,
       site: opts.site,
       mode: opts.mode,
@@ -149,45 +137,41 @@ export const BrowserScanner = {
   },
 
   async saveRoiRect(opts: RoiRectConfig): Promise<void> {
-    await getNativePlugin()?.saveRoiRect?.(opts);
+    if (!isNativeAndroidApp()) return;
+    await NativeBrowserScanner.saveRoiRect(opts);
   },
 
   async getHsvProfile(opts: { site: string }): Promise<HsvColorProfileConfig> {
-    const native = getNativePlugin();
-    if (native?.getHsvProfile) {
-      return native.getHsvProfile(opts);
+    if (isNativeAndroidApp()) {
+      return NativeBrowserScanner.getHsvProfile(opts);
     }
     return { site: opts.site, minSaturation: 0.2, minValue: 0.2 };
   },
 
   async calibrateHsvProfile(opts: Record<string, unknown>): Promise<HsvColorProfileConfig> {
-    const native = getNativePlugin();
-    if (native?.calibrateHsvProfile) {
-      return native.calibrateHsvProfile(opts);
+    if (isNativeAndroidApp()) {
+      return NativeBrowserScanner.calibrateHsvProfile(opts);
     }
     return { site: String(opts.site ?? 'kwanzabet') };
   },
 
   async getRouletteConfig(opts: { site: string }): Promise<RouletteScannerConfig> {
-    const native = getNativePlugin();
-    if (native?.getRouletteConfig) {
-      return native.getRouletteConfig(opts);
+    if (isNativeAndroidApp()) {
+      return NativeBrowserScanner.getRouletteConfig(opts);
     }
     return { site: opts.site, minConfidence: 0.65, throttleMs: 800 };
   },
 
   async setRouletteConfig(opts: RouletteScannerConfig): Promise<RouletteScannerConfig> {
-    const native = getNativePlugin();
-    if (native?.setRouletteConfig) {
-      return native.setRouletteConfig(opts);
+    if (isNativeAndroidApp()) {
+      return NativeBrowserScanner.setRouletteConfig(opts);
     }
     return opts;
   },
 
   async exportDbCsv(opts: { game: string }): Promise<{ csv?: string }> {
-    const native = getNativePlugin();
-    if (native?.exportDbCsv) {
-      return native.exportDbCsv(opts);
+    if (isNativeAndroidApp()) {
+      return NativeBrowserScanner.exportDbCsv(opts);
     }
     return { csv: '' };
   },
@@ -196,9 +180,8 @@ export const BrowserScanner = {
     eventName: K,
     handler: (event: BrowserScannerListenerMap[K]) => void
   ): Promise<NativePluginListenerHandle> {
-    const native = getNativePlugin();
-    if (native?.addListener) {
-      return native.addListener(eventName, handler as (event: unknown) => void);
+    if (isNativeAndroidApp()) {
+      return NativeBrowserScanner.addListener(eventName, handler as (event: unknown) => void);
     }
     return {
       remove: async () => {},

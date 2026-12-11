@@ -15,7 +15,7 @@ export const AndroidBuilderTab: React.FC<AndroidBuilderTabProps> = ({
 
   const androidFiles = [
     {
-      path: 'capacitor.config.ts',
+      path: 'capacitor.config.json',
       role: 'Configuração Capacitor (appName: RoletaVision, appId: com.roletavision.app, webDir: dist)',
     },
     {

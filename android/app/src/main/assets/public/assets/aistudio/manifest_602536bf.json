@@ -1,0 +1,71 @@
+{
+  "manifest_version": 3,
+  "name": "RoletaVision — Leitor Bac Bo Kwanzabet",
+  "version": "1.0.0",
+  "description": "Leitura automática e manual do Bac Bo Ao Vivo na Kwanza Bet com 3 leitores posicionáveis e painel flutuante integrado à aplicação RoletaVision.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "RoletaVision Bac Bo — Extensão Edge",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://localhost:3000/*",
+        "http://127.0.0.1:3000/*",
+        "https://*.run.app/*"
+      ],
+      "js": [
+        "content/app-bridge.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.kwanzabet.ao/*",
+        "*://kwanzabet.ao/*",
+        "*://*.evo-games.com/*",
+        "*://*.evolution.com/*",
+        "*://*.evolutiongaming.com/*"
+      ],
+      "js": [
+        "content/frame-dom-probe.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.kwanzabet.ao/*",
+        "*://kwanzabet.ao/*"
+      ],
+      "js": [
+        "readers/bacboPixelEngine.js",
+        "content/kwanzabet-overlay.js"
+      ],
+      "all_frames": false,
+      "run_at": "document_idle"
+    }
+  ]
+}
