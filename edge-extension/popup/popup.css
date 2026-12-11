@@ -1,0 +1,167 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  width: 336px;
+  background: #0b0f17;
+  color: #f1f5f9;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-size: 12px;
+}
+
+.wrap {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #10b981;
+  flex-shrink: 0;
+}
+
+.dot.off {
+  background: #f59e0b;
+}
+
+.dot.err {
+  background: #ef4444;
+}
+
+.title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.subtitle {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.card {
+  background: #131924;
+  border: 1px solid #1e293b;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+}
+
+.field-lbl {
+  font-size: 11px;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  border: 1px solid #334155;
+  background: #0b0f17;
+  color: #f8fafc;
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+
+input:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.row-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.stack-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.toggle-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.btn,
+.mini-btn,
+.toggle-btn {
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #f1f5f9;
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mini-btn {
+  padding: 5px 8px;
+  background: #131924;
+}
+
+.btn:hover,
+.mini-btn:hover,
+.toggle-btn:hover {
+  filter: brightness(1.1);
+}
+
+.btn.primary {
+  background: #10b981;
+  border-color: #34d399;
+  color: #022c22;
+  font-weight: 700;
+}
+
+.btn.warn {
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fcd34d;
+  background: rgba(120, 53, 15, 0.2);
+}
+
+.toggle-btn.on {
+  border-color: rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+}
+
+.feedback {
+  font-size: 11px;
+  color: #93c5fd;
+  min-height: 14px;
+}

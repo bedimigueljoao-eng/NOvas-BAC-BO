@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Filtro da Extensão · Adesão dos Leitores &amp; Comprovantes</title>
+    <link rel="stylesheet" href="receipt.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="header">
+        <div>
+          <div class="eyebrow">EXTENSÃO MICROSOFT EDGE · FILTRO EXCLUSIVO</div>
+          <h1>Adesão dos Leitores, Conferência &amp; Comprovantes</h1>
+          <p id="subtitle" class="subtitle">
+            Auditoria local exclusiva da extensão para conferir leituras, resultados e imprimir comprovantes.
+          </p>
+        </div>
+        <div class="actions no-print">
+          <button id="btnRefresh" class="btn" type="button">Atualizar</button>
+          <button id="btnExportTxt" class="btn" type="button">Baixar Comprovante (.txt)</button>
+          <button id="btnPrint" class="btn primary" type="button">Imprimir Comprovantes</button>
+          <button id="btnClear" class="btn danger" type="button">Limpar Registo</button>
+        </div>
+      </header>
+
+      <section class="filter-bar no-print">
+        <div class="filter-group">
+          <label for="filterSelect">Filtro da Extensão</label>
+          <select id="filterSelect">
+            <option value="all">Todas as Leituras</option>
+            <option value="predictions">Apenas Previsões Avaliadas (Podes Apostar)</option>
+            <option value="hits">Apenas Acertos (CERTO)</option>
+            <option value="misses">Apenas Erros (ERRADO)</option>
+            <option value="adherence_issues">Leituras Duvidosas / Corrigidas</option>
+            <option value="manual">Lançamentos Manuais</option>
+          </select>
+        </div>
+
+        <div class="filter-group grow">
+          <label for="searchInput">Pesquisar placar, lado ou nota</label>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Ex: 8×5, Azul, Banca, Empate, Corrigida..."
+          />
+        </div>
+      </section>
+
+      <section class="cards-grid">
+        <div class="card">
+          <div class="card-k">Adesão dos Leitores</div>
+          <div id="statAdherence" class="card-v">100.0%</div>
+          <div id="statAdherenceSub" class="card-sub">0 confirmadas · 0 corrigidas</div>
+        </div>
+        <div class="card">
+          <div class="card-k">Total Capturado (Filtro)</div>
+          <div id="statFiltered" class="card-v">0</div>
+          <div id="statSourceSplit" class="card-sub">Auto: 0 · Manual: 0</div>
+        </div>
+        <div class="card">
+          <div class="card-k">Conferência Previsões</div>
+          <div id="statAccuracy" class="card-v">0.0%</div>
+          <div id="statHitMiss" class="card-sub">0 certos · 0 errados</div>
+        </div>
+        <div class="card">
+          <div class="card-k">Qualidade Leitor 3</div>
+          <div id="statReader3" class="card-v">—</div>
+          <div id="statReader3Sub" class="card-sub">DOM: 0 · Pixel: 0</div>
+        </div>
+      </section>
+
+      <section class="receipt-sheet">
+        <div class="sheet-head">
+          <div>
+            <strong>Comprovantes Conferidos</strong>
+            <span id="sheetFilterLabel" class="sheet-filter-tag">Filtro: Todas as Leituras</span>
+          </div>
+          <div id="sheetTimestamp" class="sheet-ts"></div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Data / Hora</th>
+                <th>Leitura (Jogador × Banca)</th>
+                <th>Vencedor</th>
+                <th>Previsão Antes</th>
+                <th>Conferência</th>
+                <th>Adesão / Origem Leitor</th>
+              </tr>
+            </thead>
+            <tbody id="receiptRows"></tbody>
+          </table>
+        </div>
+
+        <p id="emptyMsg" class="empty-msg">
+          Nenhuma leitura corresponde ao filtro selecionado nesta sessão da extensão.
+        </p>
+      </section>
+    </div>
+
+    <script src="receipt.js"></script>
+  </body>
+</html>

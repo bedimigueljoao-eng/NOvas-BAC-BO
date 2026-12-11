@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>RoletaVision · Extensão Edge</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="head">
+        <div class="brand">
+          <span id="statusDot" class="dot off"></span>
+          <div>
+            <div class="title">RoletaVision · Bac Bo</div>
+            <div id="statusText" class="subtitle">A verificar ligação...</div>
+          </div>
+        </div>
+        <button id="btnReceipts" class="mini-btn" type="button">Comprovantes</button>
+      </header>
+
+      <section class="card">
+        <label class="field-lbl" for="appUrlInput">URL da Aplicação RoletaVision</label>
+        <input
+          id="appUrlInput"
+          type="url"
+          placeholder="http://localhost:3000"
+          autocomplete="off"
+        />
+
+        <label class="field-lbl" for="tokenInput">Token da Ponte (Bridge Token)</label>
+        <input
+          id="tokenInput"
+          type="text"
+          placeholder="Cole o token ou pareie pela app"
+          autocomplete="off"
+        />
+
+        <div class="row-actions">
+          <button id="btnSave" class="btn primary" type="button">Guardar &amp; Testar</button>
+          <button id="btnPairHint" class="btn" type="button">Testar Estado</button>
+        </div>
+        <div id="feedbackMsg" class="feedback"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-title">Controlo na Aba Kwanzabet</div>
+        <div class="toggle-grid">
+          <button id="btnToggleOverlay" class="toggle-btn" type="button">Painel: ON</button>
+          <button id="btnToggleAuto" class="toggle-btn" type="button">Modo: Auto</button>
+          <button id="btnToggleReaders" class="toggle-btn" type="button">Leitores: ON</button>
+          <button id="btnToggleLock" class="toggle-btn" type="button">Travar: OFF</button>
+        </div>
+
+        <div class="stack-actions">
+          <button id="btnInjectOverlay" class="btn primary" type="button">
+            Abrir Painel Flutuante na Aba Atual
+          </button>
+          <div class="row-actions">
+            <button id="btnHistoryScan" class="btn" type="button">Ler Histórico (L1+L2)</button>
+            <button id="btnManualScan" class="btn" type="button">Ler Rodada</button>
+          </div>
+          <button id="btnResetRects" class="btn warn" type="button">
+            Reposicionar Leitores (Padrão)
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
