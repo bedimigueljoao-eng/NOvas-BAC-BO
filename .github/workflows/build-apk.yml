@@ -31,6 +31,30 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Instalar dependências npm
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: Compilar aplicação web (Vite)
+        run: npm run build
+
+      - name: Restaurar arquivos base do projeto Android e Gradle Wrapper
+        run: |
+          mkdir -p android
+          tar -xzf node_modules/@capacitor/cli/assets/android-template.tar.gz \
+            -C android \
+            --skip-old-files \
+            --exclude='app/src/main/java/com/getcapacitor/myapp/MainActivity.java'
+          if [ -f android/app/build.gradle ] && ! grep -q 'com.roletavision.app' android/app/build.gradle; then
+            sed -i 's/com.getcapacitor.myapp/com.roletavision.app/g' android/app/build.gradle
+          fi
+          if [ -f android/app/src/main/res/values/strings.xml ] && ! grep -q 'com.roletavision.app' android/app/src/main/res/values/strings.xml; then
+            sed -i 's/com.getcapacitor.myapp/com.roletavision.app/g' android/app/src/main/res/values/strings.xml
+            sed -i 's/>My App</>RoletaVision</g' android/app/src/main/res/values/strings.xml
+          fi
+
+      - name: Sincronizar Capacitor Android
+        run: npx cap sync android
+
       - name: Configurar Android SDK 34 e aceitar licenças
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -56,21 +80,11 @@ jobs:
             echo "Aviso: sdkmanager não encontrado em $SDK_DIR; usando SDK pré-instalado."
           fi
 
-      - name: Instalar dependências npm
-        run: npm install --no-audit --no-fund --legacy-peer-deps
-
-      - name: Compilar aplicação web (Vite)
-        run: npm run build
-
-      - name: Sincronizar Capacitor Android
-        run: npx cap sync android
-
-      - name: Dar permissão de execução ao Gradle Wrapper
-        run: chmod +x android/gradlew
-
       - name: Compilar APK Debug (RoletaVision.apk)
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
 
       - name: Renomear APK para RoletaVision.apk
         run: |
