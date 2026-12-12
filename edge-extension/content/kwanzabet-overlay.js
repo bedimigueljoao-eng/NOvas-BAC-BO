@@ -392,9 +392,9 @@
     uiRefs.statPct = makeStatBox('Acerto %');
     body.appendChild(statsGrid);
 
-    // 4. Últimas 4 previsões (Certo / Errado)
+    // 4. Últimas 4 previsões da Aposta Recorrente (Certo / Errado)
     var l4Wrap = el('div');
-    l4Wrap.appendChild(el('div', 'rv-lbl', 'Últimas 4 Previsões'));
+    l4Wrap.appendChild(el('div', 'rv-lbl', 'Últimas 4 (Recorrente)'));
     var l4Grid = el('div', 'rv-last4');
     l4Grid.style.marginTop = '4px';
     uiRefs.last4Grid = l4Grid;
@@ -694,37 +694,74 @@
     }
 
     var snap = state.appState && state.appState.snapshot ? state.appState.snapshot : null;
+    var stats = snap && snap.stats ? snap.stats : null;
     if (snap && snap.prediction) {
       var pred = snap.prediction;
       var isGo = pred.entryDecision === 'PODES_APOSTAR';
+      var hasRec = Boolean(pred.recurrentBet && pred.recurrentBet !== 'NONE');
+      var displayBet = isGo ? pred.recommendedBet : hasRec ? pred.recurrentBet : 'NONE';
+      var displayLabel = isGo
+        ? pred.recommendedLabel || 'Aguardar'
+        : hasRec
+        ? 'Rec: ' + (pred.recurrentLabel || pred.recurrentBet)
+        : 'Aguardar';
+
       uiRefs.predCard.className = 'rv-card ' + (isGo ? 'go' : 'wait');
-      uiRefs.decisionTitle.textContent = isGo ? 'PODES APOSTAR' : 'NÃO APOSTAR';
+      uiRefs.decisionTitle.textContent = isGo
+        ? 'MASTER: PODES APOSTAR'
+        : hasRec
+        ? 'RECORRENTE ATIVA (Master Aguarda)'
+        : 'NÃO APOSTAR';
       uiRefs.analysisTime.textContent =
         'Análise: ' + Number(pred.analysisDurationMs || 0).toFixed(1) + ' ms';
 
       var badgeCls =
-        pred.recommendedBet === 'P' || pred.recommendedBet === 'PT'
+        displayBet === 'P' || displayBet === 'PT'
           ? 'rv-b-p'
-          : pred.recommendedBet === 'B' || pred.recommendedBet === 'BT'
+          : displayBet === 'B' || displayBet === 'BT'
           ? 'rv-b-b'
-          : pred.recommendedBet === 'T'
+          : displayBet === 'T'
           ? 'rv-b-t'
           : 'rv-b-none';
       uiRefs.predBadge.className = 'rv-pred-badge ' + badgeCls;
-      uiRefs.predBadge.textContent = pred.recommendedLabel || 'Aguardar';
+      uiRefs.predBadge.textContent = displayLabel;
       uiRefs.predProb.textContent = isGo
         ? Number(pred.realisticProbPct || 0).toFixed(1) + '% ±' + pred.uncertaintyPct + '%'
+        : hasRec
+        ? Number(pred.recurrentProbPct || 0).toFixed(1) + '% Rec.'
         : pred.statusLabel || 'Aguardar';
+
+      var rateSummary =
+        stats &&
+        typeof stats.masterHitRatePct === 'number' &&
+        typeof stats.recurrentHitRatePct === 'number'
+          ? ' · M:' +
+            Number(stats.masterHitRatePct).toFixed(0) +
+            '% | R:' +
+            Number(stats.recurrentHitRatePct).toFixed(0) +
+            '%'
+          : '';
       uiRefs.predNote.textContent = isGo
-        ? pred.stakeSplitLabel + ' · L2: ' + lr.seqSummary
-        : (pred.blockedReason || 'Critérios em observação') + ' · L2: ' + lr.seqSummary;
+        ? pred.stakeSplitLabel +
+          (hasRec ? ' · Rec: ' + (pred.recurrentLabel || '') : '') +
+          rateSummary
+        : (hasRec
+            ? 'Master: ' + (pred.blockedReason || 'Aguardar')
+            : pred.blockedReason || 'Critérios em observação') +
+          rateSummary +
+          ' · L2: ' +
+          lr.seqSummary;
     }
 
-    var stats = snap && snap.stats ? snap.stats : null;
     uiRefs.statTotal.textContent = stats ? String(stats.totalEvaluated) : '0';
     uiRefs.statHits.textContent = stats ? String(stats.hits) : '0';
     uiRefs.statMisses.textContent = stats ? String(stats.misses) : '0';
-    uiRefs.statPct.textContent = stats ? Number(stats.hitRatePct || 0).toFixed(1) + '%' : '0.0%';
+    uiRefs.statPct.textContent =
+      stats && typeof stats.recurrentHitRatePct === 'number'
+        ? Number(stats.recurrentHitRatePct).toFixed(0) + '% R'
+        : stats
+        ? Number(stats.hitRatePct || 0).toFixed(1) + '%'
+        : '0.0%';
 
     while (uiRefs.last4Grid.firstChild) uiRefs.last4Grid.removeChild(uiRefs.last4Grid.firstChild);
     var l4 = stats && Array.isArray(stats.last4Evaluations) ? stats.last4Evaluations.slice(-4) : [];

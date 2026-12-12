@@ -12,6 +12,7 @@ import {
   BacBoOutcome,
   BacBoPersistentMemory,
   BacBoPredictionSnapshot,
+  BacBoRecurrentSignal,
   BacBoRoundRecord,
   BacBoSideStreakSummary,
   BacBoStrategyEvaluation,
@@ -347,6 +348,143 @@ function buildIsolatedExternalMemory(
   };
 }
 
+function computeRecurrentSignal(
+  history: BacBoRoundRecord[],
+  stratItems: {
+    name: string;
+    adaptiveWeight: number;
+    recentSamples: number;
+    recentWinRate: number;
+    signal: BacBoStrategySignal;
+  }[],
+  modP: number,
+  modB: number,
+  modT: number,
+  tieProtectionPct: number,
+  derived: DerivedRoadsReport
+): BacBoRecurrentSignal {
+  if (history.length < 3) {
+    return {
+      bet: 'NONE',
+      label: 'Aguardar (3j)',
+      side: null,
+      probPct: 0,
+      sourceLabel: 'Amostra inicial',
+      reason: 'Aguardando 3 jogadas iniciais para ativar Aposta Recorrente.',
+      activeStrategiesCount: 0,
+    };
+  }
+
+  let wP = 0;
+  let wB = 0;
+  let cntP = 0;
+  let cntB = 0;
+  let bestPName = '';
+  let bestPWeight = -1;
+  let bestPReason = '';
+  let bestBName = '';
+  let bestBWeight = -1;
+  let bestBReason = '';
+
+  for (const item of stratItems) {
+    if (!item.signal.active) continue;
+    if (item.signal.suggestion === 'P') {
+      wP += item.adaptiveWeight;
+      cntP += 1;
+      if (item.adaptiveWeight > bestPWeight) {
+        bestPWeight = item.adaptiveWeight;
+        bestPName = item.name;
+        bestPReason = item.signal.reason;
+      }
+    } else if (item.signal.suggestion === 'B') {
+      wB += item.adaptiveWeight;
+      cntB += 1;
+      if (item.adaptiveWeight > bestBWeight) {
+        bestBWeight = item.adaptiveWeight;
+        bestBName = item.name;
+        bestBReason = item.signal.reason;
+      }
+    }
+  }
+
+  let side: 'P' | 'B';
+  let sourceLabel: string;
+  let reason: string;
+  let agreeingCount = 0;
+  let probPct = 50;
+
+  if (wP + wB > 0) {
+    side = wP >= wB ? 'P' : 'B';
+    agreeingCount = side === 'P' ? cntP : cntB;
+    const topName = side === 'P' ? bestPName : bestBName;
+    const topReason = side === 'P' ? bestPReason : bestBReason;
+    sourceLabel = agreeingCount >= 2 ? `Consenso (${agreeingCount}/6)` : topName;
+    reason =
+      agreeingCount >= 2
+        ? `${agreeingCount} estratégias a favor de ${formatOutcomeShort(side)} (${topName}).`
+        : `${topName}: ${topReason}`;
+
+    const baseCover =
+      ((side === 'P' ? modP : modB) + (tieProtectionPct >= 3 ? modT : 0)) / 100;
+    let sumW = 0;
+    let sumWR = 0;
+    for (const item of stratItems) {
+      if (item.signal.active && item.signal.suggestion === side) {
+        const eff =
+          item.recentSamples >= 4
+            ? item.recentWinRate
+            : item.recentSamples > 0
+            ? (item.recentWinRate * item.recentSamples + baseCover * (4 - item.recentSamples)) / 4
+            : baseCover;
+        sumWR += item.adaptiveWeight * eff;
+        sumW += item.adaptiveWeight;
+      }
+    }
+    probPct = Number(
+      Math.min(85, Math.max(40, (sumW > 0 ? sumWR / sumW : baseCover) * 100)).toFixed(1)
+    );
+  } else {
+    const st = getCurrentColorStreak(history);
+    const lastNonTie = stripTies(history);
+    if (st.side && st.length >= 6) {
+      side = st.side === 'P' ? 'B' : 'P';
+      sourceLabel = 'Quebra 6+';
+      reason = `Sequência extrema (${st.length}× ${formatOutcomeShort(st.side)}) — entrada tática de viragem.`;
+    } else if (st.pausedByTie) {
+      const prevColor = lastNonTie[lastNonTie.length - 1];
+      side = prevColor ? (prevColor === 'P' ? 'B' : 'P') : modP >= modB ? 'P' : 'B';
+      sourceLabel = 'Pós-Empate';
+      reason = `Retorno pós-empate apontando ${formatOutcomeShort(side)}.`;
+    } else if (derived.choppyIndex >= 0.65 && history[history.length - 1].outcome !== 'T') {
+      const lastCol = history[history.length - 1].outcome;
+      side = lastCol === 'P' ? 'B' : 'P';
+      sourceLabel = 'Ritmo 1×1';
+      reason = `Alternância curta na mesa — entrada tática em ${formatOutcomeShort(side)}.`;
+    } else {
+      side = modP >= modB ? 'P' : 'B';
+      sourceLabel = 'Tendência Base';
+      reason = `Leitura contínua da mesa favorece ${formatOutcomeShort(side)}.`;
+    }
+    const baseProb = side === 'P' ? modP : modB;
+    probPct = Number(
+      Math.min(85, baseProb + (tieProtectionPct >= 3 ? modT * 0.9 : 0)).toFixed(1)
+    );
+  }
+
+  const bet: BacBoBetOption =
+    tieProtectionPct > 0 ? (side === 'P' ? 'PT' : 'BT') : side;
+
+  return {
+    bet,
+    label: formatBetOptionLabel(bet),
+    side,
+    probPct,
+    sourceLabel,
+    reason,
+    activeStrategiesCount: agreeingCount,
+  };
+}
+
 function emptyAccuracy(): BacBoOptionAccuracy {
   return { suggestions: 0, hits: 0, misses: 0, hitRatePct: 0, errorRatePct: 0 };
 }
@@ -457,6 +595,14 @@ export function analyzeBacBoEngine(
   let masterTies = 0;
   let masterTotalNetRoi = 0;
 
+  let recTotalSignals = 0;
+  let recG0Hits = 0;
+  let recG1Hits = 0;
+  let recG2Hits = 0;
+  let recLosses = 0;
+  let recTies = 0;
+  let recTotalNetRoi = 0;
+
   const byOption: Record<BacBoOutcome, BacBoOptionAccuracy> = {
     P: emptyAccuracy(),
     B: emptyAccuracy(),
@@ -468,6 +614,7 @@ export function analyzeBacBoEngine(
   };
 
   const evaluatedLiveList: BacBoEvaluationItem[] = [];
+  const evaluatedRecurrentList: BacBoEvaluationItem[] = [];
   const auditEntries: {
     roundNumber: number;
     predictedLabel: string;
@@ -510,16 +657,31 @@ export function analyzeBacBoEngine(
     let wfWtB = 0;
 
     const roundSignals: { id: string; suggestion: 'P' | 'B' }[] = [];
+    const prefixStratItems: {
+      name: string;
+      adaptiveWeight: number;
+      recentSamples: number;
+      recentWinRate: number;
+      signal: BacBoStrategySignal;
+    }[] = [];
 
     for (const s of STRATEGIES) {
       // Strictly isolated sequential memory: pass null during in-session walk-forward
       const sig = s.evaluate(prefix, prefixRoads, null);
+      const st = stratAcc[s.id];
+      const recentRate =
+        st.recent.length > 0
+          ? st.recent.filter(Boolean).length / st.recent.length
+          : 0.5;
+      prefixStratItems.push({
+        name: s.name,
+        adaptiveWeight: st.weight,
+        recentSamples: st.recent.length,
+        recentWinRate: recentRate,
+        signal: sig,
+      });
+
       if (sig.active && (sig.suggestion === 'P' || sig.suggestion === 'B')) {
-        const st = stratAcc[s.id];
-        const recentRate =
-          st.recent.length > 0
-            ? st.recent.filter(Boolean).length / st.recent.length
-            : 0.5;
         activeWtSum += st.weight;
         if (sig.suggestion === 'P') {
           scoreP += st.weight;
@@ -533,6 +695,23 @@ export function analyzeBacBoEngine(
         roundSignals.push({ id: s.id, suggestion: sig.suggestion });
       }
     }
+
+    const prefixPCount = prefix.filter((r) => r.outcome === 'P').length;
+    const prefixBCount = prefix.filter((r) => r.outcome === 'B').length;
+    const prefixModP =
+      (((THEORETICAL_P / 100) * priorWeight + prefixPCount) / (priorWeight + prefix.length)) * 100;
+    const prefixModB =
+      (((THEORETICAL_B / 100) * priorWeight + prefixBCount) / (priorWeight + prefix.length)) * 100;
+    const prefixModT = Math.max(4, 100 - prefixModP - prefixModB);
+    const wfRecurrent = computeRecurrentSignal(
+      prefix,
+      prefixStratItems,
+      prefixModP,
+      prefixModB,
+      prefixModT,
+      tieProtectionPct,
+      prefixRoads
+    );
 
     // 2. Walk-forward ensemble estimate (real ROI without false tie wins)
     if (i >= 12 && activeWtSum > 0) {
@@ -707,6 +886,65 @@ export function analyzeBacBoEngine(
         hit,
         brierError: brierErr,
         wasRecent30: i >= Math.max(0, totalRounds - 30),
+      });
+    }
+
+    // 5. Evaluate Recurrent Bet (stored live recurrentBet or causal walk-forward recurrentBet)
+    const recurrentBetForRound: BacBoBetOption =
+      pred?.recurrentBet && pred.recurrentBet !== 'NONE'
+        ? pred.recurrentBet
+        : i >= 3
+        ? wfRecurrent.bet
+        : 'NONE';
+
+    if (recurrentBetForRound !== 'NONE') {
+      const recSnap = rec.bankrollSnapshotBefore;
+      const rStakeCor = recSnap && predBet === 'NONE' ? recSnap.stakeCor : unitStakeCor;
+      const rStakeEmp = recSnap && predBet === 'NONE' ? recSnap.stakeEmpate : unitStakeEmpate;
+      const recFin = computeRoundFinancialResult(
+        recurrentBetForRound,
+        rec.outcome,
+        rec.winningTotal,
+        rStakeCor,
+        rStakeEmp
+      );
+      recTotalSignals += 1;
+      if (rec.outcome === 'T') recTies += 1;
+      if (recFin.hit) {
+        const gStep = recSnap && predBet === 'NONE' ? recSnap.galeStep : 0;
+        if (gStep === 0) recG0Hits += 1;
+        else if (gStep === 1) recG1Hits += 1;
+        else recG2Hits += 1;
+      } else {
+        recLosses += 1;
+      }
+      recTotalNetRoi = Number((recTotalNetRoi + recFin.netRoi).toFixed(2));
+
+      if (predBet === 'NONE' && (recurrentBetForRound === 'PT' || recurrentBetForRound === 'BT')) {
+        byBetOption[recurrentBetForRound].suggestions += 1;
+        if (recFin.hit) byBetOption[recurrentBetForRound].hits += 1;
+        else byBetOption[recurrentBetForRound].misses += 1;
+      }
+      if (
+        predBet === 'NONE' &&
+        (recurrentBetForRound === 'P' || recurrentBetForRound === 'B' || recurrentBetForRound === 'T')
+      ) {
+        byOption[recurrentBetForRound].suggestions += 1;
+        if (recFin.hit) byOption[recurrentBetForRound].hits += 1;
+        else byOption[recurrentBetForRound].misses += 1;
+      }
+
+      evaluatedRecurrentList.push({
+        roundNumber: rec.roundNumber,
+        predictedBet: recurrentBetForRound,
+        predictedLabel:
+          pred?.recurrentLabel && pred.recurrentBet === recurrentBetForRound
+            ? pred.recurrentLabel
+            : formatBetOptionLabel(recurrentBetForRound),
+        actualOutcome: rec.outcome,
+        actualLabel: formatOutcomeShort(rec.outcome),
+        hit: recFin.hit,
+        tieCovered: recFin.tieCovered,
       });
     }
   }
@@ -1059,6 +1297,22 @@ export function analyzeBacBoEngine(
       ? 'Mercado Simétrico'
       : 'Regime Equilibrado';
 
+  const recurrentSignal = computeRecurrentSignal(
+    rounds,
+    currentStratEvals.map((s) => ({
+      name: s.name,
+      adaptiveWeight: s.adaptiveWeight,
+      recentSamples: s.recent25Samples,
+      recentWinRate: s.recent25HitRatePct / 100,
+      signal: s.currentSignal,
+    })),
+    modP,
+    modB,
+    modT,
+    tieProtectionPct,
+    derivedRoads
+  );
+
   const currentSnapshot: BacBoPredictionSnapshot = {
     recommendedBet,
     suggestion: recommendedBet,
@@ -1069,6 +1323,9 @@ export function analyzeBacBoEngine(
     confidencePct,
     statusLabel,
     activeStrategyIds: currentStratEvals.filter((s) => s.currentSignal.active).map((s) => s.id),
+    recurrentBet: recurrentSignal.bet,
+    recurrentLabel: recurrentSignal.label,
+    recurrentProbPct: recurrentSignal.probPct,
   };
 
   // Totals distribution (2..12)
@@ -1186,6 +1443,7 @@ export function analyzeBacBoEngine(
       entryGateChecks,
       chessScenarios,
       dualBetRisk,
+      recurrent: recurrentSignal,
       strategies: currentStratEvals,
     },
     streaks: {
@@ -1246,7 +1504,21 @@ export function analyzeBacBoEngine(
             : 0,
         totalNetRoi: masterTotalNetRoi,
       },
-      last5Evaluations: evaluatedLiveList.slice(-5),
+      recurrentMetrics: {
+        totalSignals: recTotalSignals,
+        g0Hits: recG0Hits,
+        g1Hits: recG1Hits,
+        g2Hits: recG2Hits,
+        losses: recLosses,
+        ties: recTies,
+        winRatePct:
+          recTotalSignals > 0
+            ? Number((((recG0Hits + recG1Hits + recG2Hits) / recTotalSignals) * 100).toFixed(1))
+            : 0,
+        totalNetRoi: recTotalNetRoi,
+      },
+      last5Evaluations: evaluatedRecurrentList.slice(-5),
+      last5MasterEvaluations: evaluatedLiveList.slice(-5),
       byOption: {
         P: finalizeAccuracy(byOption.P),
         B: finalizeAccuracy(byOption.B),

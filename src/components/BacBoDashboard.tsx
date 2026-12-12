@@ -1583,78 +1583,113 @@ export const BacBoDashboard: React.FC<BacBoDashboardProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-slate-400">
-                  <span className="font-bold uppercase tracking-wider text-amber-300">
-                    Aposta Recomendada
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span
-                    className={
-                      strategies.statusLabel === 'BLOQUEADO (SURF 6+)'
-                        ? 'text-red-400 font-bold'
-                        : strategies.statusLabel === 'CORTE ABAIXO DO MÍNIMO' ||
-                          strategies.statusLabel === 'NÃO APOSTAR (AGUARDAR)'
-                        ? 'text-amber-300 font-bold'
-                        : strategies.statusLabel === 'PODES APOSTAR' ||
-                          strategies.statusLabel === 'PADRÃO IDENTIFICADO'
-                        ? 'text-emerald-300 font-bold'
-                        : ''
-                    }
-                  >
-                    {strategies.statusLabel}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    Estratégias: {strategies.agreeingCount}/{strategies.totalStrategies}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>Corte ≥ {strategies.corteMinimoPct}%</span>
-                  {strategies.bestStrategyName && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-emerald-300">Líder: {strategies.bestStrategyName}</span>
-                    </>
-                  )}
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+              <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* Bloco 1: Aposta Recorrente (Frequente) */}
+                <div className="rounded-lg border border-sky-500/45 bg-[#0B0F17]/90 p-3.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
+                    <span className="font-bold uppercase tracking-wider text-sky-300">
+                      Aposta Recorrente
+                    </span>
+                    <span className="text-slate-300">
+                      Acerto:{' '}
+                      <strong className="text-sky-300">
+                        {statistics.recurrentMetrics.winRatePct.toFixed(1)}%
+                      </strong>{' '}
+                      ({statistics.recurrentMetrics.g0Hits +
+                        statistics.recurrentMetrics.g1Hits +
+                        statistics.recurrentMetrics.g2Hits}
+                      /{statistics.recurrentMetrics.totalSignals})
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span
+                      className={`inline-flex items-center rounded-lg border px-3.5 py-1.5 font-display text-base sm:text-lg font-bold tracking-wide ${
+                        betOptionStyle(strategies.recurrent.bet).badge
+                      }`}
+                    >
+                      {strategies.recurrent.label}
+                    </span>
+                    <div className="font-mono text-xs tabular-nums space-y-0.5">
+                      <div className="text-slate-100 font-semibold">
+                        Prob. Recorrente:{' '}
+                        <strong className="text-sky-300">
+                          {strategies.recurrent.bet !== 'NONE'
+                            ? `${strategies.recurrent.probPct.toFixed(1)}%`
+                            : '—'}
+                        </strong>
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {strategies.recurrent.sourceLabel}
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-slate-300 leading-snug">
+                    {strategies.recurrent.reason}
+                  </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <span
-                    className={`inline-flex items-center rounded-lg border px-4 py-2 font-display text-lg sm:text-xl font-bold tracking-wide ${betStyle.badge}`}
-                  >
-                    {strategies.recommendedLabel}
-                  </span>
-                  <div className="font-mono text-xs tabular-nums space-y-0.5">
-                    <div className="text-slate-100 font-semibold flex flex-wrap items-center gap-2">
-                      <span>
-                        Prob. Realista:{' '}
-                        <strong className="text-emerald-300">
-                          {strategies.realisticProbPct.toFixed(1)}% ± {strategies.uncertaintyPct}%
-                        </strong>
-                      </span>
-                      <span className="text-slate-400">·</span>
-                      <span className="text-slate-300">
-                        Convergência: {strategies.confidencePct}%
-                      </span>
-                      <span className="text-slate-400">·</span>
-                      <span>{strategies.galeAdvice}</span>
+                {/* Bloco 2: Aposta Master (6 Portões) */}
+                <div className="rounded-lg border border-slate-700/80 bg-[#0B0F17]/90 p-3.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono tabular-nums">
+                    <span className="font-bold uppercase tracking-wider text-amber-300">
+                      Aposta Master (6 Portões)
+                    </span>
+                    <span className="text-slate-300">
+                      Acerto:{' '}
+                      <strong className="text-emerald-300">
+                        {statistics.masterMetrics.winRatePct.toFixed(1)}%
+                      </strong>{' '}
+                      ({statistics.masterMetrics.g0Hits +
+                        statistics.masterMetrics.g1Hits +
+                        statistics.masterMetrics.g2Hits}
+                      /{statistics.masterMetrics.totalSignals})
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span
+                      className={`inline-flex items-center rounded-lg border px-3.5 py-1.5 font-display text-base sm:text-lg font-bold tracking-wide ${betStyle.badge}`}
+                    >
+                      {strategies.recommendedLabel}
+                    </span>
+                    <div className="font-mono text-xs tabular-nums space-y-0.5">
+                      <div className="text-slate-100 font-semibold flex flex-wrap items-center gap-1.5">
+                        <span>
+                          Prob.:{' '}
+                          <strong className="text-emerald-300">
+                            {strategies.realisticProbPct.toFixed(1)}% ± {strategies.uncertaintyPct}%
+                          </strong>
+                        </span>
+                        <span className="text-slate-500">·</span>
+                        <span
+                          className={
+                            strategies.statusLabel === 'BLOQUEADO (SURF 6+)'
+                              ? 'text-red-400'
+                              : strategies.statusLabel === 'PODES APOSTAR'
+                              ? 'text-emerald-300'
+                              : 'text-amber-300'
+                          }
+                        >
+                          {strategies.statusLabel}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Estratégias: {strategies.agreeingCount}/{strategies.totalStrategies} · Corte ≥{' '}
+                        {strategies.corteMinimoPct}%
+                        {strategies.bestStrategyName ? ` · Líder: ${strategies.bestStrategyName}` : ''}
+                      </div>
                     </div>
+                  </div>
+
+                  <div className="font-mono text-[11px] text-emerald-300 tabular-nums">
+                    Stake ({bankrollPlan.galeStep === 0 ? 'G0' : `G${bankrollPlan.galeStep}`}):{' '}
+                    {bankrollPlan.stakeCor.toFixed(2)} + Emp. ({bankrollConfig.tieProtectionPct}%):{' '}
+                    {bankrollPlan.stakeEmpate.toFixed(2)} = {bankrollPlan.totalRisco.toFixed(2)}
                     {!strategies.sampleSufficient && (
-                      <div className="text-amber-300 text-[11px]">
-                        Dados insuficientes (&lt;12 rodadas): probabilidade ancorada no teórico dos dados (44.4% / 11.3%).
-                      </div>
-                    )}
-                    <div className="text-emerald-300">
-                      Stake Cor ({bankrollPlan.galeStep === 0 ? 'G0' : `G${bankrollPlan.galeStep}`}):{' '}
-                      {bankrollPlan.stakeCor.toFixed(2)} · Proteção Empate ({bankrollConfig.tieProtectionPct}%):{' '}
-                      {bankrollPlan.stakeEmpate.toFixed(2)} · Total:{' '}
-                      {bankrollPlan.totalRisco.toFixed(2)}
-                    </div>
-                    {strategies.tieHedgeActive && (
-                      <div className="text-amber-300">
-                        Cobertura Empate Ativa: devolução 90% cor ({bankrollPlan.devolucaoCorEmpate.toFixed(2)}) + 4× a 88×
-                      </div>
+                      <span className="ml-2 text-amber-300">(Amostra &lt;12)</span>
                     )}
                   </div>
                 </div>
@@ -2264,9 +2299,15 @@ export const BacBoDashboard: React.FC<BacBoDashboardProps> = ({
           {/* BARRA DAS 5 ÚLTIMAS PARTIDAS (CERTO / ERRADO) */}
           <section className="rounded-xl border border-slate-800 bg-[#131924] p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-100">
-                Últimas 5 Previsões — Certo / Errado
-              </h2>
+              <div>
+                <h2 className="text-sm font-semibold text-slate-100">
+                  Últimas 5 Jogadas (Aposta Recorrente) — Certo / Errado
+                </h2>
+                <p className="text-[11px] font-mono text-slate-400 tabular-nums">
+                  Recorrente: <strong className="text-sky-300">{statistics.recurrentMetrics.winRatePct.toFixed(1)}%</strong> · Master:{' '}
+                  <strong className="text-emerald-300">{statistics.masterMetrics.winRatePct.toFixed(1)}%</strong>
+                </p>
+              </div>
               <span className="font-mono text-xs text-slate-400 tabular-nums">
                 {statistics.last5Evaluations.filter((e) => e.hit).length}/
                 {statistics.last5Evaluations.length} certas nas últimas 5 avaliadas
@@ -3318,30 +3359,59 @@ export const BacBoDashboard: React.FC<BacBoDashboardProps> = ({
               </div>
             </div>
 
-            <div className="rounded-lg border border-slate-800 bg-[#0B0F17] p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono tabular-nums">
-              <div className="space-y-0.5">
-                <div className="font-sans font-semibold text-slate-200">
-                  Aposta Master (Desempenho por Gale &amp; ROI Líquido Real)
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs font-mono tabular-nums">
+              <div className="rounded-lg border border-sky-500/35 bg-[#0B0F17] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="font-sans font-semibold text-sky-300">
+                    Aposta Recorrente (Frequente · Gale &amp; ROI Líquido)
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Sinais: {statistics.recurrentMetrics.totalSignals} · Acerto:{' '}
+                    <strong className="text-slate-100">
+                      {statistics.recurrentMetrics.winRatePct.toFixed(1)}%
+                    </strong>{' '}
+                    · G0: <strong className="text-emerald-400">{statistics.recurrentMetrics.g0Hits}</strong>{' '}
+                    · G1: <strong className="text-emerald-300">{statistics.recurrentMetrics.g1Hits}</strong>{' '}
+                    · G2: <strong className="text-amber-300">{statistics.recurrentMetrics.g2Hits}</strong>{' '}
+                    · Derrotas: <strong className="text-red-400">{statistics.recurrentMetrics.losses}</strong>{' '}
+                    · Empates: <strong className="text-amber-200">{statistics.recurrentMetrics.ties}</strong>
+                  </div>
                 </div>
-                <div className="text-[11px] text-slate-400">
-                  Sinais: {statistics.masterMetrics.totalSignals} · Acerto:{' '}
-                  <strong className="text-slate-100">
-                    {statistics.masterMetrics.winRatePct.toFixed(1)}%
-                  </strong>{' '}
-                  · G0: <strong className="text-emerald-400">{statistics.masterMetrics.g0Hits}</strong>{' '}
-                  · G1: <strong className="text-emerald-300">{statistics.masterMetrics.g1Hits}</strong>{' '}
-                  · G2: <strong className="text-amber-300">{statistics.masterMetrics.g2Hits}</strong>{' '}
-                  · Derrotas: <strong className="text-red-400">{statistics.masterMetrics.losses}</strong>{' '}
-                  · Empates: <strong className="text-amber-200">{statistics.masterMetrics.ties}</strong>
+                <div
+                  className={`text-sm font-bold ${
+                    statistics.recurrentMetrics.totalNetRoi >= 0 ? 'text-emerald-400' : 'text-red-400'
+                  }`}
+                >
+                  ROI Recorrente: {statistics.recurrentMetrics.totalNetRoi >= 0 ? '+' : ''}
+                  {statistics.recurrentMetrics.totalNetRoi.toFixed(2)}
                 </div>
               </div>
-              <div
-                className={`text-sm font-bold ${
-                  statistics.masterMetrics.totalNetRoi >= 0 ? 'text-emerald-400' : 'text-red-400'
-                }`}
-              >
-                ROI Master: {statistics.masterMetrics.totalNetRoi >= 0 ? '+' : ''}
-                {statistics.masterMetrics.totalNetRoi.toFixed(2)}
+
+              <div className="rounded-lg border border-slate-800 bg-[#0B0F17] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="font-sans font-semibold text-slate-200">
+                    Aposta Master (Desempenho por Gale &amp; ROI Líquido Real)
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Sinais: {statistics.masterMetrics.totalSignals} · Acerto:{' '}
+                    <strong className="text-slate-100">
+                      {statistics.masterMetrics.winRatePct.toFixed(1)}%
+                    </strong>{' '}
+                    · G0: <strong className="text-emerald-400">{statistics.masterMetrics.g0Hits}</strong>{' '}
+                    · G1: <strong className="text-emerald-300">{statistics.masterMetrics.g1Hits}</strong>{' '}
+                    · G2: <strong className="text-amber-300">{statistics.masterMetrics.g2Hits}</strong>{' '}
+                    · Derrotas: <strong className="text-red-400">{statistics.masterMetrics.losses}</strong>{' '}
+                    · Empates: <strong className="text-amber-200">{statistics.masterMetrics.ties}</strong>
+                  </div>
+                </div>
+                <div
+                  className={`text-sm font-bold ${
+                    statistics.masterMetrics.totalNetRoi >= 0 ? 'text-emerald-400' : 'text-red-400'
+                  }`}
+                >
+                  ROI Master: {statistics.masterMetrics.totalNetRoi >= 0 ? '+' : ''}
+                  {statistics.masterMetrics.totalNetRoi.toFixed(2)}
+                </div>
               </div>
             </div>
 

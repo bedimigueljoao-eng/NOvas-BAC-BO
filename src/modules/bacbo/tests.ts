@@ -144,6 +144,40 @@ export function runAllBacBoTests(): BacBoTestReport {
     details: `Derrotas: ${masterRoiAnalysis.statistics.masterMetrics.losses} · ROI: ${masterRoiAnalysis.statistics.masterMetrics.totalNetRoi}`,
   });
 
+  // Test 8: Aposta Recorrente emits active bets when Master waits and feeds last5Evaluations
+  const recRounds = buildPreSessionBacBoRounds(
+    [
+      { outcome: 'P', total: 8 },
+      { outcome: 'P', total: 9 },
+      { outcome: 'B', total: 7 },
+      { outcome: 'P', total: 10 },
+      { outcome: 'B', total: 8 },
+      { outcome: 'P', total: 9 },
+      { outcome: 'B', total: 8 },
+      { outcome: 'P', total: 10 },
+      { outcome: 'B', total: 7 },
+      { outcome: 'P', total: 9 },
+    ],
+    [],
+    'replace'
+  );
+  const recAnalysis = analyzeBacBoEngine(recRounds, null, {
+    corteMinimoPct: 60,
+    tieProtectionPct: 10,
+    stakeUnit: 50,
+  });
+  const t8Ok =
+    recAnalysis.strategies.entryDecision === 'NAO_APOSTAR' &&
+    recAnalysis.strategies.recurrent.bet !== 'NONE' &&
+    recAnalysis.statistics.recurrentMetrics.totalSignals > 0 &&
+    recAnalysis.statistics.last5Evaluations.length > 0 &&
+    recAnalysis.statistics.last5MasterEvaluations.length === 0;
+  cases.push({
+    name: 'Aposta Recorrente Ativa + Últimas 5 Recorrentes',
+    passed: t8Ok,
+    details: `Recorrente: ${recAnalysis.strategies.recurrent.label} (${recAnalysis.strategies.recurrent.probPct.toFixed(1)}%) · Sinais Rec: ${recAnalysis.statistics.recurrentMetrics.totalSignals} · Últimas 5: ${recAnalysis.statistics.last5Evaluations.length}`,
+  });
+
   return {
     executedAt: new Date().toLocaleTimeString('pt-PT'),
     passed: cases.filter((c) => c.passed).length,

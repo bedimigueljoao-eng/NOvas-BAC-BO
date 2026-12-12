@@ -14,6 +14,19 @@ export interface BacBoPredictionSnapshot {
   confidencePct: number;
   statusLabel: string;
   activeStrategyIds?: string[];
+  recurrentBet?: BacBoBetOption;
+  recurrentLabel?: string;
+  recurrentProbPct?: number;
+}
+
+export interface BacBoRecurrentSignal {
+  bet: BacBoBetOption;
+  label: string;
+  side: 'P' | 'B' | null;
+  probPct: number;
+  sourceLabel: string;
+  reason: string;
+  activeStrategiesCount: number;
 }
 
 export interface BacBoBankrollSnapshot {
@@ -251,6 +264,7 @@ export interface BacBoEngineAnalysis {
     entryGateChecks: BacBoEntryGateCheck[];
     chessScenarios: BacBoChessScenario[];
     dualBetRisk: BacBoDualBetRisk | null;
+    recurrent: BacBoRecurrentSignal;
     strategies: BacBoStrategyEvaluation[];
   };
   streaks: {
@@ -304,7 +318,9 @@ export interface BacBoEngineAnalysis {
     historicalBacktest: { suggestions: number; hits: number; misses: number; hitRatePct: number };
     overall: { suggestions: number; hits: number; misses: number; hitRatePct: number };
     masterMetrics: BacBoMasterMetrics;
+    recurrentMetrics: BacBoMasterMetrics;
     last5Evaluations: BacBoEvaluationItem[];
+    last5MasterEvaluations: BacBoEvaluationItem[];
     byOption: Record<BacBoOutcome, BacBoOptionAccuracy>;
     byBetOption: {
       PT: BacBoOptionAccuracy;
@@ -400,6 +416,9 @@ export interface EdgeAppSyncSnapshot {
     blockedReason: string | null;
     stakeSplitLabel: string;
     analysisDurationMs: number;
+    recurrentBet?: BacBoBetOption;
+    recurrentLabel?: string;
+    recurrentProbPct?: number;
   };
   stats: {
     totalEvaluated: number;
@@ -407,6 +426,8 @@ export interface EdgeAppSyncSnapshot {
     hits: number;
     misses: number;
     hitRatePct: number;
+    masterHitRatePct?: number;
+    recurrentHitRatePct?: number;
     last4Evaluations: {
       roundNumber: number;
       predictedLabel: string;

@@ -263,9 +263,14 @@ export default function App() {
           let runningCfg = nowCfg;
           const updatedRecords = result.newRecords.map((rec) => {
             if (rec.betPlaced) {
-              const betOpt =
+              const predBet =
                 rec.predictionBefore?.recommendedBet ??
                 analysisRef.current.strategies.recommendedBet;
+              const betOpt =
+                predBet !== 'NONE'
+                  ? predBet
+                  : rec.predictionBefore?.recurrentBet ??
+                    analysisRef.current.strategies.recurrent.bet;
               const { nextConfig, snapshotBefore } = advanceBankrollAfterRound(
                 runningCfg,
                 betOpt,
@@ -366,9 +371,14 @@ export default function App() {
       setLastLiveResultAt(now);
       setCycleNowMs(now);
 
+      const activeBetForRound =
+        currentAnalysis.strategies.recommendedBet !== 'NONE'
+          ? currentAnalysis.strategies.recommendedBet
+          : currentAnalysis.strategies.recurrent.bet;
+
       const { nextConfig, snapshotBefore } = advanceBankrollAfterRound(
         currentBankroll,
-        currentAnalysis.strategies.recommendedBet,
+        activeBetForRound,
         res.record.outcome,
         res.record.winningTotal,
         Boolean(res.record.betPlaced)
@@ -428,9 +438,14 @@ export default function App() {
         operandoGordura: snap.operandoGordura,
         galeStep: snap.galeStep,
       };
-      const betOpt =
+      const predBet =
         updatedRecord.predictionBefore?.recommendedBet ??
         analysisRef.current.strategies.recommendedBet;
+      const betOpt =
+        predBet !== 'NONE'
+          ? predBet
+          : updatedRecord.predictionBefore?.recurrentBet ??
+            analysisRef.current.strategies.recurrent.bet;
       const { nextConfig, snapshotBefore } = advanceBankrollAfterRound(
         baseCfg,
         betOpt,
@@ -620,6 +635,9 @@ export default function App() {
         blockedReason: strategies.blockedReason,
         stakeSplitLabel: strategies.stakeSplitLabel,
         analysisDurationMs: analysis.analysisDurationMs,
+        recurrentBet: strategies.recurrent.bet,
+        recurrentLabel: strategies.recurrent.label,
+        recurrentProbPct: strategies.recurrent.probPct,
       },
       stats: {
         totalEvaluated: statistics.livePredictions.suggestions,
@@ -627,6 +645,8 @@ export default function App() {
         hits: statistics.livePredictions.hits,
         misses: statistics.livePredictions.misses,
         hitRatePct: statistics.livePredictions.hitRatePct,
+        masterHitRatePct: statistics.masterMetrics.winRatePct,
+        recurrentHitRatePct: statistics.recurrentMetrics.winRatePct,
         last4Evaluations: last4,
       },
     };
@@ -1003,50 +1023,94 @@ export default function App() {
           </div>
         )}
 
-        {/* Cartão Principal Compacto: Decisão PODES APOSTAR vs NÃO APOSTAR + Dupla + Estradas */}
-        <div
-          className={`rounded-md border p-2 space-y-1 ${
-            strategies.entryDecision === 'PODES_APOSTAR'
-              ? 'border-emerald-500/60 bg-emerald-950/25'
-              : 'border-amber-500/40 bg-[#131924]'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span
-                className={`rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide shrink-0 ${
-                  strategies.entryDecision === 'PODES_APOSTAR'
-                    ? 'border-emerald-400/60 bg-emerald-500 text-slate-950'
-                    : 'border-amber-500/50 bg-amber-500/20 text-amber-200'
-                }`}
-              >
-                {strategies.entryDecision === 'PODES_APOSTAR' ? 'PODES APOSTAR' : 'NÃO APOSTAR'}
-              </span>
-              <span
-                className={`rounded border px-2 py-0.5 text-[11px] font-bold tracking-wide truncate ${betBadgeClass(
-                  strategies.recommendedBet
-                )}`}
-              >
-                {formatBetOptionLabel(strategies.recommendedBet)}
-              </span>
-              <span className="font-mono text-[10px] font-bold text-slate-200 tabular-nums shrink-0">
-                {strategies.entryDecision === 'PODES_APOSTAR'
-                  ? `${strategies.realisticProbPct.toFixed(1)}% ±${strategies.uncertaintyPct}%`
-                  : `${strategies.entryGateChecks.filter((g) => g.passed).length}/${strategies.entryGateChecks.length} crit.`}
+        {/* Cartão Principal Compacto: Aposta Recorrente + Aposta Master */}
+        <div className="grid grid-cols-1 gap-1.5">
+          {/* Aposta Recorrente */}
+          <div
+            className={`rounded-md border p-2 space-y-1 ${
+              strategies.recurrent.bet !== 'NONE'
+                ? 'border-sky-500/60 bg-sky-950/25'
+                : 'border-slate-700 bg-[#131924]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="rounded border border-sky-400/60 bg-sky-500 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-slate-950 shrink-0">
+                  RECORRENTE
+                </span>
+                <span
+                  className={`rounded border px-2 py-0.5 text-[11px] font-bold tracking-wide truncate ${betBadgeClass(
+                    strategies.recurrent.bet
+                  )}`}
+                >
+                  {formatBetOptionLabel(strategies.recurrent.bet)}
+                </span>
+                <span className="font-mono text-[10px] font-bold text-slate-200 tabular-nums shrink-0">
+                  {strategies.recurrent.bet !== 'NONE'
+                    ? `${strategies.recurrent.probPct.toFixed(1)}%`
+                    : 'Aguardar'}
+                </span>
+              </div>
+              <span className="text-[10px] font-mono font-bold text-sky-300 tabular-nums shrink-0">
+                Acerto: {statistics.recurrentMetrics.winRatePct.toFixed(1)}%
               </span>
             </div>
-            <span className="text-[10px] font-mono text-amber-300 shrink-0">
-              {streaks.surf.recommendation}
-            </span>
+            <div className="text-[10px] text-slate-300 truncate">
+              {strategies.recurrent.sourceLabel} · {strategies.recurrent.reason}
+            </div>
           </div>
-          <div className="text-[10px] text-slate-300 truncate">
-            {strategies.entryDecision === 'PODES_APOSTAR'
-              ? `${strategies.stakeSplitLabel} · ${analysis.derivedRoads.summary}`
-              : strategies.blockedReason ?? analysis.derivedRoads.summary}
+
+          {/* Aposta Master */}
+          <div
+            className={`rounded-md border p-2 space-y-1 ${
+              strategies.entryDecision === 'PODES_APOSTAR'
+                ? 'border-emerald-500/60 bg-emerald-950/25'
+                : 'border-amber-500/40 bg-[#131924]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span
+                  className={`rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide shrink-0 ${
+                    strategies.entryDecision === 'PODES_APOSTAR'
+                      ? 'border-emerald-400/60 bg-emerald-500 text-slate-950'
+                      : 'border-amber-500/50 bg-amber-500/20 text-amber-200'
+                  }`}
+                >
+                  {strategies.entryDecision === 'PODES_APOSTAR'
+                    ? 'MASTER: PODES APOSTAR'
+                    : 'MASTER: AGUARDAR'}
+                </span>
+                <span
+                  className={`rounded border px-2 py-0.5 text-[11px] font-bold tracking-wide truncate ${betBadgeClass(
+                    strategies.recommendedBet
+                  )}`}
+                >
+                  {formatBetOptionLabel(strategies.recommendedBet)}
+                </span>
+                <span className="font-mono text-[10px] font-bold text-slate-200 tabular-nums shrink-0">
+                  {strategies.entryDecision === 'PODES_APOSTAR'
+                    ? `${strategies.realisticProbPct.toFixed(1)}%`
+                    : `${strategies.entryGateChecks.filter((g) => g.passed).length}/${strategies.entryGateChecks.length} crit.`}
+                </span>
+              </div>
+              <span className="text-[10px] font-mono font-bold text-emerald-300 tabular-nums shrink-0">
+                Acerto: {statistics.masterMetrics.winRatePct.toFixed(1)}%
+              </span>
+            </div>
+            <div className="text-[10px] text-slate-300 truncate">
+              {strategies.entryDecision === 'PODES_APOSTAR'
+                ? `${strategies.stakeSplitLabel} · ${analysis.derivedRoads.summary}`
+                : strategies.blockedReason ?? analysis.derivedRoads.summary}
+            </div>
           </div>
         </div>
 
-        {/* Barra das Últimas 5 Previsões (CERTO / ERRADO) */}
+        {/* Barra das Últimas 5 Previsões da Aposta Recorrente (CERTO / ERRADO) */}
+        <div className="flex items-center justify-between text-[9px] font-mono text-slate-400 px-0.5">
+          <span>Últimas 5 Jogadas (Recorrente)</span>
+          <span>{streaks.surf.recommendation}</span>
+        </div>
         <div className="grid grid-cols-5 gap-1">
           {last5Slots.map((ev, idx) => {
             if (!ev) {
