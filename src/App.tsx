@@ -218,6 +218,7 @@ export default function App() {
         corteMinimoPct: bankrollConfig.corteMinimoPct,
         maxGale: bankrollConfig.maxGale,
         tieProtectionPct: bankrollConfig.tieProtectionPct,
+        stakeUnit: (bankrollConfig.bancaInicial * bankrollConfig.stakePct) / 100,
         persistentMemory,
       }),
     [
@@ -225,6 +226,8 @@ export default function App() {
       bankrollConfig.corteMinimoPct,
       bankrollConfig.maxGale,
       bankrollConfig.tieProtectionPct,
+      bankrollConfig.bancaInicial,
+      bankrollConfig.stakePct,
       persistentMemory,
     ]
   );

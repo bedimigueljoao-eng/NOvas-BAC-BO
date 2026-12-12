@@ -164,8 +164,22 @@ export interface BacBoStrategyEvaluation {
   recent25Samples: number;
   suggestionsCount: number;
   hits: number;
+  losses: number;
+  ties: number;
+  totalNetRoi: number;
   hitRatePct: number;
   currentSignal: BacBoStrategySignal;
+}
+
+export interface BacBoMasterMetrics {
+  totalSignals: number;
+  g0Hits: number;
+  g1Hits: number;
+  g2Hits: number;
+  losses: number;
+  ties: number;
+  winRatePct: number;
+  totalNetRoi: number;
 }
 
 export interface BacBoSideStreakSummary {
@@ -289,6 +303,7 @@ export interface BacBoEngineAnalysis {
     livePredictions: { suggestions: number; hits: number; misses: number; hitRatePct: number };
     historicalBacktest: { suggestions: number; hits: number; misses: number; hitRatePct: number };
     overall: { suggestions: number; hits: number; misses: number; hitRatePct: number };
+    masterMetrics: BacBoMasterMetrics;
     last5Evaluations: BacBoEvaluationItem[];
     byOption: Record<BacBoOutcome, BacBoOptionAccuracy>;
     byBetOption: {

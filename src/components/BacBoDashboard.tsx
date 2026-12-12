@@ -3229,24 +3229,43 @@ export const BacBoDashboard: React.FC<BacBoDashboardProps> = ({
                       </div>
                       <p className="text-slate-400 text-[11px]">{s.description}</p>
                       <div className="text-[11px] text-slate-300">{s.currentSignal.reason}</div>
-                      <div className="flex items-center justify-between border-t border-slate-800 pt-2 font-mono tabular-nums">
-                        <span className="text-amber-300 font-bold">
-                          Peso: {s.adaptiveWeight.toFixed(2)}×
-                        </span>
-                        <span className="text-slate-400">
-                          Últ.25: {s.recent25HitRatePct.toFixed(0)}% ({s.recent25Samples})
-                        </span>
-                        <span
-                          className={
-                            s.suggestionsCount === 0
-                              ? 'text-slate-500'
-                              : s.hitRatePct >= 48
-                              ? 'text-emerald-400 font-bold'
-                              : 'text-slate-200 font-bold'
-                          }
-                        >
-                          {s.hitRatePct.toFixed(1)}% ({s.hits}/{s.suggestionsCount})
-                        </span>
+                      <div className="space-y-1.5 border-t border-slate-800 pt-2 font-mono tabular-nums">
+                        <div className="flex items-center justify-between">
+                          <span className="text-amber-300 font-bold">
+                            Peso: {s.adaptiveWeight.toFixed(2)}×
+                          </span>
+                          <span className="text-slate-400">
+                            Últ.25: {s.recent25HitRatePct.toFixed(0)}% ({s.recent25Samples})
+                          </span>
+                          <span
+                            className={
+                              s.suggestionsCount === 0
+                                ? 'text-slate-500'
+                                : s.hitRatePct >= 48
+                                ? 'text-emerald-400 font-bold'
+                                : 'text-slate-200 font-bold'
+                            }
+                          >
+                            {s.hitRatePct.toFixed(1)}% ({s.hits}/{s.suggestionsCount})
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-400">
+                          <span>
+                            V/D/E: {s.hits}/{s.losses}/{s.ties}
+                          </span>
+                          <span
+                            className={
+                              s.totalNetRoi > 0
+                                ? 'text-emerald-400 font-bold'
+                                : s.totalNetRoi < 0
+                                ? 'text-red-400 font-bold'
+                                : 'text-slate-400'
+                            }
+                          >
+                            ROI: {s.totalNetRoi >= 0 ? '+' : ''}
+                            {s.totalNetRoi.toFixed(2)}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   );
@@ -3296,6 +3315,33 @@ export const BacBoDashboard: React.FC<BacBoDashboardProps> = ({
                 <div className="mt-1 font-mono text-base font-bold text-amber-300 tabular-nums">
                   {learning.calibrationDampingFactor.toFixed(2)}×
                 </div>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-800 bg-[#0B0F17] p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono tabular-nums">
+              <div className="space-y-0.5">
+                <div className="font-sans font-semibold text-slate-200">
+                  Aposta Master (Desempenho por Gale &amp; ROI Líquido Real)
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  Sinais: {statistics.masterMetrics.totalSignals} · Acerto:{' '}
+                  <strong className="text-slate-100">
+                    {statistics.masterMetrics.winRatePct.toFixed(1)}%
+                  </strong>{' '}
+                  · G0: <strong className="text-emerald-400">{statistics.masterMetrics.g0Hits}</strong>{' '}
+                  · G1: <strong className="text-emerald-300">{statistics.masterMetrics.g1Hits}</strong>{' '}
+                  · G2: <strong className="text-amber-300">{statistics.masterMetrics.g2Hits}</strong>{' '}
+                  · Derrotas: <strong className="text-red-400">{statistics.masterMetrics.losses}</strong>{' '}
+                  · Empates: <strong className="text-amber-200">{statistics.masterMetrics.ties}</strong>
+                </div>
+              </div>
+              <div
+                className={`text-sm font-bold ${
+                  statistics.masterMetrics.totalNetRoi >= 0 ? 'text-emerald-400' : 'text-red-400'
+                }`}
+              >
+                ROI Master: {statistics.masterMetrics.totalNetRoi >= 0 ? '+' : ''}
+                {statistics.masterMetrics.totalNetRoi.toFixed(2)}
               </div>
             </div>
 

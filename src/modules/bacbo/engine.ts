@@ -251,11 +251,100 @@ const STRATEGIES: StrategyDef[] = [
   },
 ];
 
-function didBetHit(bet: BacBoBetOption, actual: BacBoOutcome): { hit: boolean; tieCovered: boolean } {
-  if (bet === 'NONE') return { hit: false, tieCovered: false };
-  if (bet === 'PT') return { hit: actual === 'P' || actual === 'T', tieCovered: actual === 'T' };
-  if (bet === 'BT') return { hit: actual === 'B' || actual === 'T', tieCovered: actual === 'T' };
-  return { hit: bet === actual, tieCovered: false };
+function computeRoundFinancialResult(
+  bet: BacBoBetOption,
+  actual: BacBoOutcome,
+  winningTotal: number | null,
+  stakeCor: number,
+  stakeEmpate: number
+): { hit: boolean; tieCovered: boolean; netRoi: number } {
+  if (bet === 'NONE') {
+    return { hit: false, tieCovered: false, netRoi: 0 };
+  }
+  if (bet === 'T') {
+    if (actual === 'T') {
+      const mult = getTiePayoutMultiplier(winningTotal);
+      return {
+        hit: true,
+        tieCovered: true,
+        netRoi: Number((stakeEmpate * mult).toFixed(2)),
+      };
+    }
+    return {
+      hit: false,
+      tieCovered: false,
+      netRoi: Number((-stakeEmpate).toFixed(2)),
+    };
+  }
+
+  const primaryColor: 'P' | 'B' = bet === 'P' || bet === 'PT' ? 'P' : 'B';
+  if (actual === primaryColor) {
+    return {
+      hit: true,
+      tieCovered: false,
+      netRoi: Number((stakeCor - stakeEmpate).toFixed(2)),
+    };
+  }
+  if (actual === 'T') {
+    const colorLossOnTie = -(stakeCor * 0.1);
+    const mult = getTiePayoutMultiplier(winningTotal);
+    const tieNet = stakeEmpate > 0 ? stakeEmpate * mult : 0;
+    const netRoi = Number((colorLossOnTie + tieNet).toFixed(2));
+    return {
+      hit: netRoi >= 0,
+      tieCovered: stakeEmpate > 0,
+      netRoi,
+    };
+  }
+  return {
+    hit: false,
+    tieCovered: false,
+    netRoi: Number((-(stakeCor + stakeEmpate)).toFixed(2)),
+  };
+}
+
+function buildIsolatedExternalMemory(
+  mem: BacBoPersistentMemory | null,
+  sessionRounds: BacBoRoundRecord[]
+): BacBoPersistentMemory | null {
+  if (!mem || mem.totalLearnedRounds <= sessionRounds.length) {
+    return null;
+  }
+  const sessionCounts: Record<BacBoOutcome, number> = { P: 0, B: 0, T: 0 };
+  const sessionTrans: Record<string, Record<BacBoOutcome, number>> = {};
+
+  for (let i = 0; i < sessionRounds.length; i++) {
+    const r = sessionRounds[i];
+    sessionCounts[r.outcome] += 1;
+    if (i > 0) {
+      const prev = sessionRounds[i - 1];
+      const key = `${prev.winningTotal ?? 'ANY'}_${prev.outcome}`;
+      if (!sessionTrans[key]) sessionTrans[key] = { P: 0, B: 0, T: 0 };
+      sessionTrans[key][r.outcome] += 1;
+    }
+  }
+
+  const nextTransitions: Record<string, Record<BacBoOutcome, number>> = {};
+  for (const [k, row] of Object.entries(mem.numberColorTransitions)) {
+    const sub = sessionTrans[k];
+    const p = Math.max(0, (row.P ?? 0) - (sub?.P ?? 0));
+    const b = Math.max(0, (row.B ?? 0) - (sub?.B ?? 0));
+    const t = Math.max(0, (row.T ?? 0) - (sub?.T ?? 0));
+    if (p + b + t > 0) {
+      nextTransitions[k] = { P: p, B: b, T: t };
+    }
+  }
+
+  return {
+    ...mem,
+    totalLearnedRounds: Math.max(0, mem.totalLearnedRounds - sessionRounds.length),
+    outcomeCounts: {
+      P: Math.max(0, mem.outcomeCounts.P - sessionCounts.P),
+      B: Math.max(0, mem.outcomeCounts.B - sessionCounts.B),
+      T: Math.max(0, mem.outcomeCounts.T - sessionCounts.T),
+    },
+    numberColorTransitions: nextTransitions,
+  };
 }
 
 function emptyAccuracy(): BacBoOptionAccuracy {
@@ -276,13 +365,19 @@ export function analyzeBacBoEngine(
     corteMinimoPct?: number;
     maxGale?: number;
     tieProtectionPct?: number;
+    stakeUnit?: number;
     persistentMemory?: BacBoPersistentMemory | null;
   }
 ): BacBoEngineAnalysis {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const corteMinimoPct = options?.corteMinimoPct ?? 60;
   const tieProtectionPct = options?.tieProtectionPct ?? 10;
-  const persistentMemory = options?.persistentMemory ?? null;
+  const unitStakeCor = Math.max(1, options?.stakeUnit ?? 20);
+  const unitStakeEmpate = Number((unitStakeCor * (tieProtectionPct / 100)).toFixed(2));
+  const externalMemory = buildIsolatedExternalMemory(
+    options?.persistentMemory ?? null,
+    rounds
+  );
 
   // Bead Plate 6-row grid
   const beadPlate = rounds.map((r, idx) => ({
@@ -305,21 +400,46 @@ export function analyzeBacBoEngine(
   const obsT = totalRounds > 0 ? (countT / totalRounds) * 100 : THEORETICAL_T;
 
   const priorWeight = 24;
-  const memP = persistentMemory?.outcomeCounts.P ?? 0;
-  const memB = persistentMemory?.outcomeCounts.B ?? 0;
-  const memT = persistentMemory?.outcomeCounts.T ?? 0;
+  const memP = externalMemory?.outcomeCounts.P ?? 0;
+  const memB = externalMemory?.outcomeCounts.B ?? 0;
+  const memT = externalMemory?.outcomeCounts.T ?? 0;
   const memTot = memP + memB + memT;
 
-  const modP = ((THEORETICAL_P / 100) * priorWeight + countP + memP * 0.15) / (priorWeight + totalRounds + memTot * 0.15) * 100;
-  const modB = ((THEORETICAL_B / 100) * priorWeight + countB + memB * 0.15) / (priorWeight + totalRounds + memTot * 0.15) * 100;
+  const modP =
+    (((THEORETICAL_P / 100) * priorWeight + countP + memP * 0.15) /
+      (priorWeight + totalRounds + memTot * 0.15)) *
+    100;
+  const modB =
+    (((THEORETICAL_B / 100) * priorWeight + countB + memB * 0.15) /
+      (priorWeight + totalRounds + memTot * 0.15)) *
+    100;
   const modT = Math.max(4, 100 - modP - modB);
 
   const derivedRoads = analyzeDerivedRoads(rounds);
 
-  // Online Walk-Forward Learning across strategies
-  const stratAcc: Record<string, { hits: number; suggestions: number; recent: boolean[]; weight: number }> = {};
+  // Online Walk-Forward Learning across strategies (real financial ROI + 25-round window)
+  const stratAcc: Record<
+    string,
+    {
+      hits: number;
+      losses: number;
+      ties: number;
+      suggestions: number;
+      totalNetRoi: number;
+      recent: boolean[];
+      weight: number;
+    }
+  > = {};
   for (const s of STRATEGIES) {
-    stratAcc[s.id] = { hits: 0, suggestions: 0, recent: [], weight: 1.0 };
+    stratAcc[s.id] = {
+      hits: 0,
+      losses: 0,
+      ties: 0,
+      suggestions: 0,
+      totalNetRoi: 0,
+      recent: [],
+      weight: 1.0,
+    };
   }
 
   let backtestSug = 0;
@@ -328,6 +448,14 @@ export function analyzeBacBoEngine(
   let liveHits = 0;
   let placedSug = 0;
   let placedHits = 0;
+
+  let masterTotalSignals = 0;
+  let masterG0Hits = 0;
+  let masterG1Hits = 0;
+  let masterG2Hits = 0;
+  let masterLosses = 0;
+  let masterTies = 0;
+  let masterTotalNetRoi = 0;
 
   const byOption: Record<BacBoOutcome, BacBoOptionAccuracy> = {
     P: emptyAccuracy(),
@@ -372,38 +500,66 @@ export function analyzeBacBoEngine(
     const prefix = rounds.slice(0, i);
     const prefixRoads = i >= 3 ? analyzeDerivedRoads(prefix) : derivedRoads;
 
-    // Evaluate each strategy on prefix -> compare to rec.outcome
+    // 1. Capture weighted probability estimate BEFORE updating weights with round i
     let scoreP = 0;
     let scoreB = 0;
     let activeWtSum = 0;
+    let wfWinSumP = 0;
+    let wfWtP = 0;
+    let wfWinSumB = 0;
+    let wfWtB = 0;
+
+    const roundSignals: { id: string; suggestion: 'P' | 'B' }[] = [];
 
     for (const s of STRATEGIES) {
-      const sig = s.evaluate(prefix, prefixRoads, persistentMemory);
-      if (sig.active && sig.suggestion !== 'NONE') {
+      // Strictly isolated sequential memory: pass null during in-session walk-forward
+      const sig = s.evaluate(prefix, prefixRoads, null);
+      if (sig.active && (sig.suggestion === 'P' || sig.suggestion === 'B')) {
         const st = stratAcc[s.id];
-        st.suggestions += 1;
-        const isHit = sig.suggestion === rec.outcome;
-        if (isHit) {
-          st.hits += 1;
-          st.weight = Math.min(2.2, Number((st.weight + 0.08).toFixed(2)));
-        } else if (rec.outcome !== 'T') {
-          st.weight = Math.max(0.25, Number((st.weight - 0.09).toFixed(2)));
-        }
-        st.recent.push(isHit);
-        if (st.recent.length > 25) st.recent.shift();
-
+        const recentRate =
+          st.recent.length > 0
+            ? st.recent.filter(Boolean).length / st.recent.length
+            : 0.5;
         activeWtSum += st.weight;
-        if (sig.suggestion === 'P') scoreP += st.weight;
-        if (sig.suggestion === 'B') scoreB += st.weight;
+        if (sig.suggestion === 'P') {
+          scoreP += st.weight;
+          wfWinSumP += st.weight * recentRate;
+          wfWtP += st.weight;
+        } else {
+          scoreB += st.weight;
+          wfWinSumB += st.weight * recentRate;
+          wfWtB += st.weight;
+        }
+        roundSignals.push({ id: s.id, suggestion: sig.suggestion });
       }
     }
 
-    // Walk-forward ensemble estimate for cut sensitivity & calibration
+    // 2. Walk-forward ensemble estimate (real ROI without false tie wins)
     if (i >= 12 && activeWtSum > 0) {
-      const leadShare = Math.max(scoreP, scoreB) / activeWtSum;
-      const estPct = 44.4 + leadShare * 22 + (prefixRoads.stabilityPct >= 58 ? 4 : 0);
-      const wfBet: BacBoOutcome = scoreP >= scoreB ? 'P' : 'B';
-      const wfHit = wfBet === rec.outcome || rec.outcome === 'T';
+      const wfLeadSide: 'P' | 'B' = scoreP >= scoreB ? 'P' : 'B';
+      const wfBetOption: BacBoBetOption =
+        tieProtectionPct > 0
+          ? wfLeadSide === 'P'
+            ? 'PT'
+            : 'BT'
+          : wfLeadSide;
+      const wfWeightedRate =
+        wfLeadSide === 'P'
+          ? wfWtP > 0
+            ? wfWinSumP / wfWtP
+            : 0.5
+          : wfWtB > 0
+          ? wfWinSumB / wfWtB
+          : 0.5;
+      const estPct = Math.min(85, wfWeightedRate * 100);
+      const wfOutcome = computeRoundFinancialResult(
+        wfBetOption,
+        rec.outcome,
+        rec.winningTotal,
+        unitStakeCor,
+        unitStakeEmpate
+      );
+      const wfHit = wfOutcome.hit;
 
       for (const th of cutThresholds) {
         if (estPct >= th) {
@@ -429,11 +585,76 @@ export function analyzeBacBoEngine(
       if (rolling50Arr.length > 50) rolling50Arr.shift();
     }
 
-    // Evaluate stored predictionBefore (authoritative live/manual predictions)
+    // 3. Update each active strategy's real ROI & adaptive weight from round i outcome
+    for (const sig of roundSignals) {
+      const st = stratAcc[sig.id];
+      const stratBetOption: BacBoBetOption =
+        tieProtectionPct > 0
+          ? sig.suggestion === 'P'
+            ? 'PT'
+            : 'BT'
+          : sig.suggestion;
+      const fin = computeRoundFinancialResult(
+        stratBetOption,
+        rec.outcome,
+        rec.winningTotal,
+        unitStakeCor,
+        unitStakeEmpate
+      );
+
+      st.suggestions += 1;
+      if (rec.outcome === 'T') st.ties += 1;
+      if (fin.hit) st.hits += 1;
+      else st.losses += 1;
+      st.totalNetRoi = Number((st.totalNetRoi + fin.netRoi).toFixed(2));
+
+      st.recent.push(fin.hit);
+      if (st.recent.length > 25) st.recent.shift();
+
+      const recentHits = st.recent.filter(Boolean).length;
+      const recentRate = recentHits / st.recent.length;
+      const smoothRate =
+        st.recent.length < 4
+          ? (recentHits + (4 - st.recent.length) * 0.5) / 4
+          : recentRate;
+      const roiBonus =
+        st.totalNetRoi > 0
+          ? Math.min(0.25, (st.totalNetRoi / Math.max(1, unitStakeCor * st.suggestions)) * 0.5)
+          : 0;
+      st.weight = Number(
+        Math.max(0.2, Math.min(2.5, smoothRate * 2.0 + roiBonus)).toFixed(2)
+      );
+    }
+
+    // 4. Evaluate Master stored predictionBefore (real ROI + G0/G1/G2 tracking)
     const pred = rec.predictionBefore;
     const predBet = pred?.recommendedBet ?? pred?.suggestion ?? 'NONE';
     if (predBet !== 'NONE') {
-      const { hit, tieCovered } = didBetHit(predBet, rec.outcome);
+      const snap = rec.bankrollSnapshotBefore;
+      const mStakeCor = snap ? snap.stakeCor : unitStakeCor;
+      const mStakeEmpate = snap ? snap.stakeEmpate : unitStakeEmpate;
+      const fin = computeRoundFinancialResult(
+        predBet,
+        rec.outcome,
+        rec.winningTotal,
+        mStakeCor,
+        mStakeEmpate
+      );
+      const hit = fin.hit;
+      const tieCovered = fin.tieCovered;
+
+      masterTotalSignals += 1;
+      if (rec.outcome === 'T') masterTies += 1;
+      if (hit) {
+        const gStep = snap?.galeStep ?? 0;
+        if (gStep === 0) masterG0Hits += 1;
+        else if (gStep === 1) masterG1Hits += 1;
+        else masterG2Hits += 1;
+      } else {
+        masterLosses += 1;
+      }
+      masterTotalNetRoi = Number((masterTotalNetRoi + fin.netRoi).toFixed(2));
+
       if (rec.source !== 'import') {
         liveSug += 1;
         if (hit) liveHits += 1;
@@ -457,8 +678,8 @@ export function analyzeBacBoEngine(
       if (!hit) {
         const cause =
           rec.outcome === 'T'
-            ? 'Empate inesperado sem proteção total'
-            : prefixRoads.choppyIndex >= 0.68
+            ? 'Empate sem cobertura lucrativa'
+            : prefixRoads.choppyIndex > 0.68
             ? 'Mesa picotada (alta alternância 1×1)'
             : 'Quebra de sequência / contra-tendência';
         failureMap.set(cause, (failureMap.get(cause) ?? 0) + 1);
@@ -490,10 +711,10 @@ export function analyzeBacBoEngine(
     }
   }
 
-  // Current round strategy evaluations
+  // Current round strategy evaluations (using strictly externalMemory to avoid double-counting)
   const currentStratEvals: BacBoStrategyEvaluation[] = STRATEGIES.map((s) => {
     const acc = stratAcc[s.id];
-    const sig = s.evaluate(rounds, derivedRoads, persistentMemory);
+    const sig = s.evaluate(rounds, derivedRoads, externalMemory);
     const rec25Hits = acc.recent.filter(Boolean).length;
     return {
       id: s.id,
@@ -504,6 +725,9 @@ export function analyzeBacBoEngine(
       recent25Samples: acc.recent.length,
       suggestionsCount: acc.suggestions,
       hits: acc.hits,
+      losses: acc.losses,
+      ties: acc.ties,
+      totalNetRoi: acc.totalNetRoi,
       hitRatePct: acc.suggestions > 0 ? (acc.hits / acc.suggestions) * 100 : 0,
       currentSignal: sig,
     };
@@ -590,25 +814,44 @@ export function analyzeBacBoEngine(
     brierScore !== null && brierScore > 0.27 ? 0.88 : 1.0;
 
   const sampleSufficient = totalRounds >= 12;
-  const baseLeadProb = leadSide === 'P' ? modP : leadSide === 'B' ? modB : 44.4;
-  const tieBonus = tieProtectionPct > 0 ? modT * 0.88 : 0;
-  const rawSignalBoost =
-    leadSide && totalActiveWeight > 0
-      ? Math.min(18, agreeingCount * 4.5 + (derivedRoads.stabilityPct >= 56 ? 3.5 : 0))
-      : 0;
+  const baseLeadProb = leadSide === 'P' ? modP : leadSide === 'B' ? modB : Math.max(modP, modB);
+  const baselineCoverProb =
+    (baseLeadProb + (tieProtectionPct >= 3 ? modT : 0)) / 100;
+
+  // Realistic probability: weighted real financial win-rate of agreeing strategies (no +18% boost)
+  let weightedWinRateSum = 0;
+  let weightedWinRateDenominator = 0;
+  if (leadSide) {
+    for (const st of currentStratEvals) {
+      if (st.currentSignal.active && st.currentSignal.suggestion === leadSide) {
+        const effRate =
+          st.recent25Samples >= 4
+            ? st.recent25HitRatePct / 100
+            : st.recent25Samples > 0
+            ? ((st.recent25HitRatePct / 100) * st.recent25Samples +
+                baselineCoverProb * (4 - st.recent25Samples)) /
+              4
+            : baselineCoverProb;
+        weightedWinRateSum += st.adaptiveWeight * effRate;
+        weightedWinRateDenominator += st.adaptiveWeight;
+      }
+    }
+  }
+
+  const avgAgreeingWinRatePct =
+    weightedWinRateDenominator > 0
+      ? (weightedWinRateSum / weightedWinRateDenominator) * 100
+      : baseLeadProb;
 
   const realisticProbPct = Number(
-    Math.min(
-      82,
-      Math.max(44.4, (baseLeadProb + tieBonus + rawSignalBoost) * calibrationDampingFactor)
-    ).toFixed(1)
+    Math.min(85, Math.max(0, avgAgreeingWinRatePct * calibrationDampingFactor)).toFixed(1)
   );
   const uncertaintyPct = sampleSufficient
     ? Math.max(3, Math.round(14 / Math.sqrt(Math.max(1, totalRounds / 12))))
     : 12;
   const confidencePct = Math.round(convergenceRatio * 100);
 
-  // Entry gate checks (6 criteria)
+  // Entry gate checks (6 strict criteria)
   const lastRound = rounds.length > 0 ? rounds[rounds.length - 1] : null;
   const checkSample: BacBoEntryGateCheck = {
     id: 'sample',
@@ -630,20 +873,20 @@ export function analyzeBacBoEngine(
   const checkConsensus: BacBoEntryGateCheck = {
     id: 'consensus',
     label: 'Convergência (≥ 2 estratégias)',
-    detail: `${agreeingCount}/${STRATEGIES.length} a favor`,
+    detail: `${agreeingCount}/${STRATEGIES.length} a favor (${confidencePct}%)`,
     passed: agreeingCount >= 2 && convergenceRatio >= 0.65,
   };
   const checkCut: BacBoEntryGateCheck = {
     id: 'cut',
     label: `Corte Mínimo (≥ ${corteMinimoPct}%)`,
-    detail: `${realisticProbPct.toFixed(1)}% calc.`,
+    detail: `${realisticProbPct.toFixed(1)}% real`,
     passed: realisticProbPct >= corteMinimoPct,
   };
   const checkRoads: BacBoEntryGateCheck = {
     id: 'roads',
-    label: 'Estradas Derivadas / Ritmo',
+    label: 'Ritmo & Estradas (Estab.≥48% E Caos≤68%)',
     detail: `Estab. ${derivedRoads.stabilityPct.toFixed(0)}% · Caos ${(derivedRoads.choppyIndex * 100).toFixed(0)}%`,
-    passed: derivedRoads.stabilityPct >= 48 || derivedRoads.choppyIndex <= 0.72,
+    passed: derivedRoads.stabilityPct >= 48 && derivedRoads.choppyIndex <= 0.68,
   };
   const checkTieDanger: BacBoEntryGateCheck = {
     id: 'tie_hedge',
@@ -679,9 +922,12 @@ export function analyzeBacBoEngine(
   } else if (!sampleSufficient) {
     statusLabel = 'NÃO APOSTAR (AGUARDAR)';
     blockedReason = `Carregue ou registe pelo menos 12 jogadas para calibrar o motor (${totalRounds}/12).`;
-  } else if (!leadSide || agreeingCount < 2) {
+  } else if (!leadSide || !checkConsensus.passed) {
     statusLabel = 'NÃO APOSTAR (AGUARDAR)';
-    blockedReason = 'Sem convergência mínima de 2 estratégias independentes.';
+    blockedReason = 'Sem convergência mínima de 2 estratégias independentes (≥ 65%).';
+  } else if (!checkRoads.passed) {
+    statusLabel = 'RITMO DESFAVORÁVEL';
+    blockedReason = `Mesa fora do filtro de ritmo (Estabilidade ${derivedRoads.stabilityPct.toFixed(0)}% / Caos ${(derivedRoads.choppyIndex * 100).toFixed(0)}%).`;
   } else if (realisticProbPct < corteMinimoPct) {
     statusLabel = 'CORTE ABAIXO DO MÍNIMO';
     blockedReason = `Probabilidade realista (${realisticProbPct.toFixed(1)}%) abaixo do corte mínimo (${corteMinimoPct}%).`;
@@ -984,6 +1230,21 @@ export function analyzeBacBoEngine(
         hits: overallHits,
         misses: overallSug - overallHits,
         hitRatePct: overallSug > 0 ? Number(((overallHits / overallSug) * 100).toFixed(1)) : 0,
+      },
+      masterMetrics: {
+        totalSignals: masterTotalSignals,
+        g0Hits: masterG0Hits,
+        g1Hits: masterG1Hits,
+        g2Hits: masterG2Hits,
+        losses: masterLosses,
+        ties: masterTies,
+        winRatePct:
+          masterTotalSignals > 0
+            ? Number(
+                (((masterG0Hits + masterG1Hits + masterG2Hits) / masterTotalSignals) * 100).toFixed(1)
+              )
+            : 0,
+        totalNetRoi: masterTotalNetRoi,
       },
       last5Evaluations: evaluatedLiveList.slice(-5),
       byOption: {

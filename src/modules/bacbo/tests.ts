@@ -78,6 +78,72 @@ export function runAllBacBoTests(): BacBoTestReport {
     details: badDice.reason ?? 'Rejeitou dado fora de 1–6.',
   });
 
+  // Test 6: Choppy 1x1 table blocked by strict && roads gate & realisticProb <= 85%
+  const choppyRounds = buildPreSessionBacBoRounds(
+    Array.from({ length: 16 }, (_, i) => ({
+      outcome: i % 2 === 0 ? 'P' : 'B',
+      total: 8,
+    })),
+    [],
+    'replace'
+  );
+  const choppyAnalysis = analyzeBacBoEngine(choppyRounds, null, {
+    corteMinimoPct: 60,
+    tieProtectionPct: 0,
+    stakeUnit: 50,
+  });
+  const roadsGate = choppyAnalysis.strategies.entryGateChecks.find((g) => g.id === 'roads');
+  const t6Ok =
+    Boolean(roadsGate && !roadsGate.passed) &&
+    choppyAnalysis.strategies.entryDecision === 'NAO_APOSTAR' &&
+    choppyAnalysis.strategies.realisticProbPct <= 85;
+  cases.push({
+    name: 'Portão Rítmico (&&) & Prob. Sem Inflação',
+    passed: t6Ok,
+    details: `Roads gate: ${roadsGate?.passed ? 'PASSOU' : 'BLOQUEADO'} · Prob: ${choppyAnalysis.strategies.realisticProbPct.toFixed(1)}%`,
+  });
+
+  // Test 7: Master ROI tracks G0/G1/G2 & rejects unprotected tie as loss
+  const tieLossRound = buildPreSessionBacBoRounds(
+    [{ outcome: 'P', total: 8 }, { outcome: 'P', total: 9 }],
+    [],
+    'replace'
+  );
+  tieLossRound[1].predictionBefore = {
+    recommendedBet: 'P',
+    suggestion: 'P',
+    recommendedLabel: 'Só Azul',
+    entryDecision: 'PODES_APOSTAR',
+    realisticProbPct: 62,
+    uncertaintyPct: 5,
+    confidencePct: 80,
+    statusLabel: 'PODES APOSTAR',
+  };
+  tieLossRound[1].outcome = 'T';
+  tieLossRound[1].winningTotal = 6;
+  tieLossRound[1].bankrollSnapshotBefore = {
+    bancaAtual: 1000,
+    operandoGordura: false,
+    galeStep: 0,
+    stakeCor: 50,
+    stakeEmpate: 0,
+    deltaApplied: -5,
+  };
+  const masterRoiAnalysis = analyzeBacBoEngine(tieLossRound, null, {
+    tieProtectionPct: 0,
+    stakeUnit: 50,
+  });
+  const t7Ok =
+    masterRoiAnalysis.statistics.masterMetrics.totalSignals === 1 &&
+    masterRoiAnalysis.statistics.masterMetrics.losses === 1 &&
+    masterRoiAnalysis.statistics.masterMetrics.g0Hits === 0 &&
+    masterRoiAnalysis.statistics.masterMetrics.totalNetRoi === -5;
+  cases.push({
+    name: 'ROI Real Master (Sem Falso Win em Empate)',
+    passed: t7Ok,
+    details: `Derrotas: ${masterRoiAnalysis.statistics.masterMetrics.losses} · ROI: ${masterRoiAnalysis.statistics.masterMetrics.totalNetRoi}`,
+  });
+
   return {
     executedAt: new Date().toLocaleTimeString('pt-PT'),
     passed: cases.filter((c) => c.passed).length,
